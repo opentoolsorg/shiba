@@ -101,6 +101,14 @@ afterEach(async () => {
 });
 
 describe("orchestrator run registry operations", () => {
+  it("tells the Library which runs have a stored page preview", async () => {
+    const instance = agent();
+    instance.setState({ ...instance.state, runs: [run("seen", 0, { screenshotUrl: "https://app.test/api/screenshots/sbx-seen" }), run("none", 1, { screenshotUrl: null })] });
+    const response = await instance.onRequest(new Request("https://internal/internal/operational-state"));
+    const { runs } = (await response.json()) as { runs: Array<{ runId: string; screenshotUrl?: string }> };
+    expect(runs.map((item) => [item.runId, item.screenshotUrl])).toEqual([["seen", "https://app.test/api/screenshots/sbx-seen"], ["none", undefined]]);
+  });
+
   it("keeps the default newest-slice contract while exposing aggregate-safe offset pages", async () => {
     const instance = agent();
     instance.setState({

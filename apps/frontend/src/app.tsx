@@ -132,6 +132,7 @@ import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
 import { queueLibraryTarget } from "./components/knowledge/library-open-intent";
+import type { PaletteKnowledgeHit } from "./components/palette/usePaletteSearch";
 import { readLastEmployee, rememberLastEmployee } from "./last-employee";
 import { leaveRuntimeDraft, queueRuntimeMessage } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
@@ -173,7 +174,7 @@ import {
 import { unsubscribeFromWebPush } from "./webpush";
 import { useWorkTasks } from "./work-mutations";
 import { invitationFromHash } from "./auth-next";
-import { parseWorkSearch, updateWorkSearch } from "./work-search";
+import { parseWorkSearch } from "./work-search";
 import {
   AccessRequestsCard,
   ActivityReportView,
@@ -531,6 +532,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const teamWorkspaceSelectedRef = useRef(false);
   // Apps reads its part from the address when it mounts, so a visit that keeps the view needs a new mount.
   const [appsVisit, setAppsVisit] = useState(0);
+  // Files reads its address on mount; Notes consumes a visit without replacing the editor.
+  const [knowledgeVisit, setKnowledgeVisit] = useState(0);
   const openView = useCallback((target: AppNavView) => {
     const view = target === "marketplace" ? "integrations" : target;
     if (view === "integrations" && currentNavigation.current.view === view && currentAppsPart() !== null) {
@@ -925,6 +928,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       const memoryModeChanged = view === "memory" && nextMemoryView !== memoryViewRef.current;
       if (nextView !== syncedView.current || memoryModeChanged) historyTraversal.current = true;
       if (view === "memory") setMemoryView(nextMemoryView);
+      if (nextView === "files" && syncedView.current === "files") setKnowledgeVisit((visit) => visit + 1);
       setWorkLocationTick((tick) => tick + 1);
       setWorkViewMode(workViewFromUrl());
       setAnalyticsRunId(
@@ -3039,9 +3043,32 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     openView("threads");
   };
   const openTeamTask = (taskId: string) => {
-    roomRoute.clear();
+    roomRoute.clearIntent();
     applyWorkSelection({ view: "list", task: taskId, tab: "steps" }, "push");
     setMainView("work");
+  };
+  /** Opens a team's chat room with one new history step, also from another room. */
+  const openRoom = (roomId: string) => {
+    setSharedRoomId(roomId);
+    setSharedHandoffId(undefined);
+    if (mainView === "threads") roomRoute.onRoomChange(roomId, { push: true });
+    else {
+      roomRoute.clearIntent();
+      openView("threads");
+    }
+  };
+  /** Opens a file or a note that Search found, also when Files or Notes already shows. */
+  const openKnowledgeHit = (hit: PaletteKnowledgeHit) => {
+    if (hit.sourceKind === "note") {
+      queueLibraryTarget({ view: "notes", id: hit.sourceId, scope: hit.scope });
+      openView("notes");
+    } else {
+      const query = new URLSearchParams({ file: hit.sourceId, ...(hit.scope === "workspace" ? { scope: hit.scope } : {}) });
+      router.history.push(`${pathForView("files")}&${query.toString()}`);
+      router.history.flush();
+      openView("files");
+    }
+    setKnowledgeVisit((visit) => visit + 1);
   };
   /** A team keeps a run in the room that asked for it, so the Work list opens only when no room is known. */
   const openNeedsYouRun = (runId: string, sessionId?: string) => {
@@ -3696,10 +3723,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       draftTask: modelSkippedPatch(firstRunDraft ?? { skippedSteps: [] }),
     });
   const firstRunHandoff = useRef(false);
+  // The setup screen flashes while its reads are open, so only a settled one counts.
+  const firstRunScreenShown = useRef(false);
+  if (firstRunTakeover && !providerReadiness.pending && !customAgentsLoading) firstRunScreenShown.current = true;
   useEffect(() => {
     if (!showFirstRun || !privateDataEnabled || teamWorkspaceId || !firstRunEmployee) return;
     if (isTakeoverStep(firstRunStep) || firstRunHandoff.current) return;
-    if (firstRunStep === "done" || firstRunInEmployeeThread) {
+    // An address that names a chat or a page wins over a guide that opened itself after a reload.
+    const addressWins = landing === null && journeyAutoOpened.current && !firstRunScreenShown.current;
+    if (firstRunStep === "done" || firstRunInEmployeeThread || addressWins) {
       setShowFirstRun(false);
       return;
     }
@@ -5646,7 +5678,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               />
             ) : mainView === "files" ? (
               <FilesView
-                key={teamWorkspaceId || "personal"}
+                key={`${teamWorkspaceId || "personal"}:${knowledgeVisit}`}
                 workspaceId={teamWorkspaceId || null}
                 authMode={authMode}
                 onSignIn={signInAgain}
@@ -5663,6 +5695,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               />
             ) : mainView === "notes" ? (
               <NotesEditor
+                libraryVisit={knowledgeVisit}
                 workspaceId={teamWorkspaceId || null}
                 workspaceRole={teamWorkspace?.membership.role}
                 actorId={orchestratorName?.trim().toLowerCase()}
@@ -5806,6 +5839,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             ) : mainView === "team" ? (
               <TeamWorkspaceView
                 actorId={signedIn ? orchestratorName : null}
+                nativeSession={authMode === "better-auth"}
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
@@ -5987,6 +6021,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                           : undefined
                       }
                       runs={retainedRuns}
+                      runsSessionId={runsSourceSession}
+                      onOpenComputers={() => openView("remote")}
                     />
                   </div>
                 ) : employeeLinkTarget.kind !== "none" && employeeLinkTarget.kind !== "found" ? (
@@ -6252,26 +6288,16 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
               onOpenBot={(bot, focusComposer) => {
                 withViewsFromHere(focusComposer ? THREAD_CODE : [], () => {
-                  if (bot.roomId) setSharedRoomId(bot.roomId);
-                  openView("threads");
+                  // Leaving an employee's page through openView would add a step for the list between the two pages.
+                  if (mainView === "custom-agents") setPhoneListOpen(false);
+                  else openView("custom-agents");
+                  employeeRoute.open(bot.agentId);
                   if (focusComposer) focusVisibleComposerSoon();
                 });
               }}
-              onOpenChat={(hit) => {
-                setSharedRoomId(hit.roomId);
-                openView("threads");
-              }}
-              onOpenTask={(hit) => {
-                const next = updateWorkSearch(new URLSearchParams(window.location.search), {
-                  view: "list",
-                  task: hit.taskId,
-                  taskKind: "run",
-                  tab: "steps",
-                });
-                router.history.push(`${pathForView("work")}?${next.toString()}`);
-                openView("work");
-              }}
-              onOpenKnowledge={() => openView("files")}
+              onOpenChat={(hit) => openRoom(hit.roomId)}
+              onOpenTask={(hit) => openTeamTask(hit.taskId)}
+              onOpenKnowledge={openKnowledgeHit}
               onOpenSettings={(section) => {
                 if (section === "remote" || section === "analytics") {
                   openView(section);
@@ -6299,11 +6325,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 router.history.push(`${pathForView("work")}?${next.toString()}`);
                 openView("work");
               }}
-              onMessageAbout={(bot, q) => {
-                setTask(q);
-                if (bot.roomId) setSharedRoomId(bot.roomId);
-                openView("threads");
-              }}
+              onMessageAbout={(bot, q) => void askEmployee(bot.agentId, q, true)}
             />
           ) : null}
         </main>

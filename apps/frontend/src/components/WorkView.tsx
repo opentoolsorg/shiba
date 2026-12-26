@@ -4,7 +4,7 @@ import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isRoomTask, selectTeamWorkItems, type TeamWorkFilter, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete, teamWorkWaitsForAsk } from "../team-work-items";
 import { TeamWorkspaceRequestError } from "../team-workspaces-client";
-import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
+import { decideTaskReviewRequest, readHas, type TaskReviewDecision, withSavedDetails } from "../work-mutations";
 import { useEmployeeSurfaces } from "../employee-surfaces";
 import type { StoredApprovalDecisions } from "../state/approvals";
 import { type PendingQuestion, usePendingQuestions } from "../state/pending-questions";
@@ -821,8 +821,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const [decided, setDecided] = useState<ReadonlyMap<string, TeamWorkItem>>(new Map());
   const withDecisions = sharedTasks.map((task) => {
     const local = decided.get(task.id);
-    if (!local || local.updatedAt < task.updatedAt || (local.version ?? 0) < (task.version ?? 0)) return task;
-    return { ...task, ...local, viewerIsAdmin: task.viewerIsAdmin };
+    if (!local || readHas(task, local)) return task;
+    return { ...withSavedDetails(task, local), viewerIsAdmin: task.viewerIsAdmin };
   });
   const decideReview = async (selected: TeamWorkItem, decision: TaskReviewDecision) => {
     if (selected.version === undefined && onRetrySharedTasks) {

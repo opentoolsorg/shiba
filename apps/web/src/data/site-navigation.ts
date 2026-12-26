@@ -137,7 +137,7 @@ export const FOOTER_COLUMNS: { title: string; links: { label: string; href: stri
 		{ label: 'API guide', href: '/docs/api/' }, { label: 'Product status', href: '/docs/product-status/' }, { label: 'Blog', href: '/blog/' }, { label: 'Research', href: '/research/' },
 	] },
 	{ title: 'Shiba', links: [
-		{ label: 'About', href: '/about/' }, { label: 'Why Shiba', href: '/why-shiba/' }, { label: 'Licensing', href: '/licensing/' }, { label: 'GitHub', href: 'https://github.com/opentoolsorg/shiba' },
+		{ label: 'About', href: '/about/' }, { label: 'Why Shiba', href: '/why-shiba/' }, { label: 'Shiba and Viktor', href: '/compare/viktor/' }, { label: 'Licensing', href: '/licensing/' }, { label: 'GitHub', href: 'https://github.com/opentoolsorg/shiba' },
 		{ label: 'Privacy', href: '/privacy/' }, { label: 'Terms', href: '/terms/' },
 	] },
 ];

@@ -170,13 +170,17 @@ export async function createCustomAgent(
   };
 }
 
+/**
+ * Saves a new version. Tool access is stored for one exact version, so an edit that is not about tools
+ * passes `keepTools`: the same access then moves to the new version in the same transaction, or not at all.
+ */
 export async function updateCustomAgent(
   env: AuditEnv,
   orgId: string,
   id: string,
   config: CustomAgentConfig,
   expectedVersion?: number,
-  guard?: CustomAgentWriteGuard,
+  { guard, keepTools = false }: { guard?: CustomAgentWriteGuard; keepTools?: boolean } = {},
 ): Promise<CustomAgentRecord> {
   const current = await getCustomAgentById(env, orgId, id);
   if (!current) throw new Error("Agent not found.");
@@ -195,7 +199,11 @@ export async function updateCustomAgent(
     `INSERT INTO org_custom_agent_versions (agent_id, org_id, version, config_json, saved_at)
      SELECT id, org_id, version, config_json, updated_at FROM org_custom_agents
      WHERE id = ? AND org_id = ? AND version = ? AND changes() = 1`,
-  ).bind(id, orgId, nextVersion)]);
+  ).bind(id, orgId, nextVersion),
+  // Each statement runs only when the one before it wrote, so an edit that lost a race moves nothing.
+  ...(keepTools ? ["employee_tool_memberships", "employee_tool_grants"].map((table) => env.AGENT_AUDIT.prepare(
+    `UPDATE ${table} SET employee_version = ? WHERE org_id = ? AND employee_id = ? AND employee_version = ? AND changes() > 0`,
+  ).bind(nextVersion, orgId, id, current.version)) : [])]);
   if (result[0]?.meta.changes !== 1) throw new CustomAgentWriteConflict();
   return { ...current, version: nextVersion, config, updatedAt: now };
 }

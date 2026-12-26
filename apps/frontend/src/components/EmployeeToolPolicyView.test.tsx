@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { EMPLOYEE_TOOL_NAMES } from "@shiba/shared";
 import { EmployeeToolPolicyView } from "./EmployeeToolPolicyView";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -347,6 +348,28 @@ describe("EmployeeToolPolicyView", () => {
     expect(requests.find((request) => request.url.endsWith("/approval-1"))?.body).toEqual({ employeeId: "employee-1", approved: true });
     expect(screen.getByText(/can retry the same call/)).toBeTruthy();
     expect(screen.getByText(/do not constrain shell\/CLI tools/)).toBeTruthy();
+  });
+
+  it("offers every tool that the Worker registers for an employee, so a save keeps each one", async () => {
+    const writes: Array<{ resourcesByCapability: Record<string, string[]> }> = [];
+    const all = EMPLOYEE_TOOL_NAMES.map((name) => `mcp:shiba:${name}`).sort();
+    const resourceFor = (id: string) => id.includes("integrations.") ? "github" : "one";
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "all", version: 1, config: { name: "All" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url.startsWith("/api/employee-tools/approvals")) return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [{ id: "owned-github", providerKey: "github", provider: "openconnector", executionReady: true }] });
+      if (url.endsWith("/policy") && init?.method === "PUT") { writes.push(JSON.parse(String(init.body))); return json({ ok: true }); }
+      if (url.endsWith("/policy")) return json({ employeeVersion: 1, toolScopes: all, grants: all.map((capabilityId) => ({ subjectType: "actor", subjectId: "owner@example.test", capabilityId, resourceId: resourceFor(capabilityId), lifecycle: "active" })) });
+      return json({ error: "unexpected" }, 500);
+    }));
+    render(<EmployeeToolPolicyView />);
+    await screen.findAllByLabelText(/^github/);
+    fireEvent.click(await screen.findByRole("button", { name: "Save grants" }));
+    await screen.findByText(/Policy saved/);
+    expect(Object.keys(writes[0]!.resourcesByCapability).sort()).toEqual(all);
   });
 
   it("grants the notes and task tools with the workspace resource and their own scopes", async () => {

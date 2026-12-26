@@ -175,7 +175,7 @@ export async function dispatchEmployeeTool(input: EmployeeToolDispatchInput): Pr
     if (!decision.allowed) return { allowed: false, reason: decision.reason };
     const result = await input.registry.invoke(input.toolName, input.args, input.authority.principal, {
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
-      employeeContext: { orgId: input.authority.workspaceId, employeeId: input.authority.employeeId, ...(input.conversationId ? { conversationId: input.conversationId } : {}) },
+      employeeContext: { orgId: input.authority.workspaceId, employeeId: input.authority.employeeId, approved: true, ...(input.conversationId ? { conversationId: input.conversationId } : {}) },
     });
     return { allowed: true, result, capabilityId: id };
   } catch {

@@ -1,4 +1,4 @@
-import { legacyDashboardTarget, legacyDashboardTargetForPath } from "@shiba/shared";
+import { KNOWLEDGE_BRAIN_PATH, KNOWLEDGE_WIKI_PATH, legacyDashboardTarget, legacyDashboardTargetForPath } from "@shiba/shared";
 
 /**
  * Navigation target ids. The six canonical ids own flat URLs; legacy ids remain
@@ -266,16 +266,16 @@ export function pathForView(view: AppNavView): string {
 }
 
 export function isKnowledgeWikiPath(pathname: string): boolean {
-  return pathname === "/knowledge/wiki" || pathname === "/knowledge/wiki/";
+  return `${pathname}/` === KNOWLEDGE_WIKI_PATH || pathname === KNOWLEDGE_WIKI_PATH;
 }
 
 export function isKnowledgeBrainPath(pathname: string): boolean {
-  return pathname === "/knowledge/brain" || pathname === "/knowledge/brain/";
+  return `${pathname}/` === KNOWLEDGE_BRAIN_PATH || pathname === KNOWLEDGE_BRAIN_PATH;
 }
 
 export function pathForMemoryView(view: string): string {
-  if (view === "brain") return "/knowledge/brain/";
-  return view === "wiki" ? "/knowledge/wiki/" : pathForView("memory");
+  if (view === "brain") return KNOWLEDGE_BRAIN_PATH;
+  return view === "wiki" ? KNOWLEDGE_WIKI_PATH : pathForView("memory");
 }
 
 function surfaceForTab(container: string, rawTab: string | null): AppNavView | null {

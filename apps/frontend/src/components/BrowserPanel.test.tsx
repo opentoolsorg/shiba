@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BrowserPanel } from "./BrowserPanel";
+import { BrowserPanel, EmployeeBrowserPanel } from "./BrowserPanel";
 
 const live = {
   state: "live", url: "https://portal.example.test/sign-in",
@@ -160,5 +160,83 @@ describe("BrowserPanel", () => {
     await act(async () => stale(Response.json(live)));
     expect(screen.getByRole("button", { name: "Hand back" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Take over" })).toBeNull();
+  });
+
+  it("keeps Hand back and Stop when a read fails while the browser is open", async () => {
+    vi.useFakeTimers();
+    const sent: string[] = [];
+    let reads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        sent.push(JSON.parse(String(init.body)).action);
+        return Response.json({ state: "closed" });
+      }
+      return ++reads === 1 ? Response.json({ ...live, state: "paused", controlling: true }) : Response.json({ error: "x" }, { status: 409 });
+    }));
+    render(<BrowserPanel sessionId="default" />);
+    await act(async () => vi.advanceTimersByTimeAsync(1750));
+    expect(screen.getByRole("alert").textContent).toContain("couldn’t be reached");
+    expect(screen.getByRole("button", { name: "Hand back" })).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop browser" })));
+    expect(sent).toEqual(["stop"]);
+    expect(screen.queryByRole("button", { name: "Stop browser" })).toBeNull();
+  });
+
+  it("says when a page has no address to show", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...live, url: "" })));
+    render(<BrowserPanel sessionId="default" />);
+    expect(await screen.findByText(/This page did not load/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Take over" })).toBeTruthy();
+  });
+
+  it("stops at once while another action waits", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ ...live, state: "paused", controlling: true });
+      const { action } = JSON.parse(String(init.body));
+      sent.push(action);
+      return action === "stop" ? Response.json({ state: "closed" }) : new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    }));
+    render(<EmployeeBrowserPanel employeeId="cag-1" name="Ledger" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send key" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop browser" }));
+    expect(await screen.findByText("Closed")).toBeTruthy();
+    expect(sent).toEqual(["input", "stop"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("moves the focus to the control that replaces the pressed one", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json(live);
+      return JSON.parse(String(init.body)).action === "takeover" ? Response.json({ state: "paused", controlling: true }) : Response.json({ state: "live" });
+    }));
+    render(<BrowserPanel sessionId="default" />);
+    for (const [pressed, next] of [["Take over", "Hand back"], ["Hand back", "Take over"]] as const) {
+      const button = await screen.findByRole("button", { name: pressed });
+      button.focus();
+      fireEvent.click(button);
+      const follower = await screen.findByRole("button", { name: next });
+      expect(document.activeElement).toBe(follower);
+    }
+  });
+
+  it("tells a person on the employee page that the browser is closed, and stays out of the way in a chat", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ state: "closed" })));
+    render(<EmployeeBrowserPanel employeeId="cag-1" name="Ledger" />);
+    expect(screen.getByRole("region", { name: "Browser" }).textContent).toContain("Checking…");
+    expect(await screen.findByText("Ask Ledger to open a site to start a new session.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Browser" }).textContent).toContain("Closed");
+    cleanup();
+    render(<BrowserPanel sessionId="default" />);
+    await act(async () => {});
+    expect(screen.queryByRole("region", { name: "Browser" })).toBeNull();
+  });
+
+  it("does not send a person on the employee page to Chat when no browser was open", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ state: "none" })));
+    render(<EmployeeBrowserPanel employeeId="cag-1" name="Ledger" />);
+    expect(await screen.findByText("Ask Ledger to open a site.")).toBeTruthy();
   });
 });

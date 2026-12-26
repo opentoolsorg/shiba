@@ -44,6 +44,7 @@ export async function GET() {
 - Custom agents (a Shiba engineer sets up an agent for one job; small teams can use a plan): ${SITE}/custom-agents/
 - Connectors (chat, email and apps, each with its real state): ${SITE}/connectors/
 - Why self-host AI employees: ${SITE}/why-shiba/
+- Shiba compared with Viktor (hosting, keys, approval, records, license and upkeep): ${SITE}/compare/viktor/
 - Employee role templates: ${SITE}/employees/
 - Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/
 - Use cases by job (each one with its limits, in early access): ${SITE}/use-cases/

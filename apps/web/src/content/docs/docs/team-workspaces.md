@@ -47,6 +47,8 @@ Shiba shows the link only in this session. It works for that exact email address
 
 A person with an account signs in and selects **Accept invitation**. A new person creates an account, confirms the email address and signs in. Then the workspace opens.
 
+With the built-in sign-in, a new person can join only when Shiba can send email. If it cannot, **Invitations** says so, and the link works only for a person who already has an account. To fix this, set `BETTER_AUTH_VERIFICATION_FROM` to a verified sender and `BETTER_AUTH_URL` to an HTTPS address. See [Configuration](/docs/configuration/).
+
 The count on **Invitations** shows pending invitations. **Invitation activity** keeps the past ones, and you can revoke a pending invitation there.
 
 A new member does not get:

@@ -12,7 +12,14 @@ it sends named commands; the DO is the only owner of the `Page`.
   out after 3 minutes (`IDLE_MS`), a human sign-in approval after 2
   (`APPROVAL_MS`). An employee's browser waits 15 minutes (`PERSON_WAIT_MS`)
   when its page needs a person or a person takes over. `deadline()` owns this
-  rule, and a command never makes the wait shorter. Viewport is fixed at 1000×700.
+  rule, and a command never makes the wait shorter. The viewport is 800×600, the
+  default that `@cloudflare/puppeteer` sets on each connection.
+  Stop is the one command that does not wait in the chain: it closes the browser
+  under a stuck command, and `save()` stops that command from bringing the
+  session back. A page dialog blocks its page, so the session dismisses each
+  dialog while it is connected (it accepts "leave this page?"). A dialog that
+  opens between two connections cannot be dismissed. Commands then fail after
+  10 seconds (`PAGE_ANSWER_MS`) until the person selects Stop.
 - `src/tools/browser.ts`, `browser-sessions.ts` — the tool surface: command
   schemas (`BrowserCommand`) and the registry from name → DO stub.
 - `src/tools/browser-page.ts` — server-owned page extraction and the bounded
@@ -22,13 +29,13 @@ it sends named commands; the DO is the only owner of the `Page`.
   Profile ciphertext is vault-bound by purpose, organization, employee, and
   exact origin; plaintext cookies never appear in tool output or audit args.
   Operators can bootstrap an exact-origin profile, list metadata, and revoke
-  one origin or all origins from Employee tool policy; employee deletion also
+  one site or all sites from Employee tool policy; employee deletion also
   removes profile state.
 - `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations,
   saved-login management, and sealed masked-secret submission/cancellation.
   `handleEmployeeBrowser` serves `/api/custom-agents/:id/browser`: the Computer
-  tab and the Browser row in Setup watch and control the browser that the
-  employee opened.
+  tab, in the chat details and on the employee's page (`section=browser`),
+  watches and controls the browser that the employee opened.
   `custom-agents-routes.ts` checks the access first.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
@@ -59,11 +66,32 @@ An employee has one browser for each person that it acts for, so the dashboard
 can find it. The conversation that opened the browser owns it (`Session.owner`).
 Another conversation gets an "in use" error until the browser closes. The owner
 comes from the trusted dispatch context. It is the conversation and not the run,
-because an EmployeeRuntime turn has a new run id each time.
+because an EmployeeRuntime turn has a new run id each time. Delegated work uses
+the root conversation, the root employee and the person, so a child employee can
+continue in a later task after a person helps. A call to
+`/api/employee-tools/:id/call` has no conversation, so its owner is `direct-call`.
 
 An employee gets `needsPerson` with a dashboard link (`section=browser`) when its
-page shows a human check, a secret field, or only the username of a sign-in
-(`asksForUsername`). It sends the link to the person and stops. Hand-back
+page shows a human check or a sign-in. It sends the link to the person and stops.
+The link always names a workspace: the team id, or `workspace=personal`. The
+dashboard selects it only if the person may use it.
+
+Two rules look at the fields of a page, and they are separate on purpose:
+
+- `sensitive` masks a field. It is loose, because a mask too many is safe.
+- `personSignals` decides who must act. It is exact, because a false alarm stops
+  the work and holds the browser for 15 minutes. It reads only visible text,
+  whole words and visible CAPTCHA widgets, also in visible frames. It ignores
+  the text of an article, a page with much text, a search box, and a small
+  sign-in form in a header next to other content. Each secret field that it
+  finds is also masked.
+
+The text patterns are English. When they miss a page, a person can still open the
+employee's browser and take over.
+
+The live view also works on a page that did not load. Its address is then empty,
+so the person can still hand back or stop. A page on a private address gives no
+address and no picture. Hand-back
 saves the cookies again, because a site often answers a sign-in after the last
 input. Only cookies of the opened site are saved, so a person's Google or
 Microsoft session never becomes the employee's sign-in.
@@ -82,6 +110,19 @@ Discord and Telegram cards say when a long address is cut, and they turn off
 link previews. Teams gets a notice without the address. Reads of the open page
 stay on Auto. This level covers employee tool dispatch only.
 The browser tools in dashboard Chat and on `/mcp` do not use it.
+
+Employee dispatch sets `approved` only after the policy allowed the exact call: a
+used approval, or a tool on Auto. Without it, a submit button is refused. `/mcp`
+never sets it. `browser_snapshot`, `browser_run_steps` and `browser_close` exist
+only for employees, not on `/mcp`. `browser_run_steps` always needs `approved`.
+`browser_close` frees the browser and keeps the saved sign-ins. Like each other
+tool, it is refused while a person has control, and for another owner.
+
+A click or text never reaches a password, code or card field, also with
+`approved`. The session finds the element, checks that element, and then acts on
+the same one (`act()`), so a selector such as `#pw` gives no way around the rule.
+Before it types, it moves the focus and checks again, because some fields turn
+into a password field on focus. Use a saved sign-in, a masked card or Take over.
 
 `browser_open` returns a redacted semantic snapshot after a bounded network
 settle. The snapshot contains text plus interactive elements keyed by
@@ -116,17 +157,24 @@ cookies are captured after state-changing actions, encrypted at rest and stored
 for one exact organization/employee/origin. Before navigation,
 `loadBrowserProfileStates` restores every stored origin of the opened site,
 because a sign-in can end on another address than the one that was opened. Each
-cookie keeps its own address, and a revoked origin restores nothing when it is
-opened. They are not shared with other employees or unprofiled browser sessions. Operator
+cookie keeps its own address, and a revoked site restores nothing. They are not shared with other employees or unprofiled browser sessions. Operator
 bootstrap is idempotent and additive: the first use creates an exact-origin
 binding with empty encrypted state, while repeat bootstrap preserves cookies
 already captured for that origin. Profiles are HTTPS-only: plain HTTP cookies
 are not restored or newly persisted. Legacy HTTP rows may still exist from the
 earlier implementation, so single-origin revocation accepts exact public HTTP
-or HTTPS origins while bootstrap remains HTTPS-only. Reviving a tombstoned origin is a single
-conditional upsert so revocation cannot be half-cleared. Revocation replaces state with a tombstone
-for one origin or every stored origin, preventing a still-open session from writing the revoked profile back.
-It does not expose cookies. Active browser sessions are short-lived and may
+or HTTPS origins while bootstrap remains HTTPS-only.
+
+A revoke counts for the whole site, because the addresses of a site share
+cookies. It empties each row of the site and sets `revoked_at`. A row is live only
+when its `updated_at` is later than the last `revoked_at` of its site. Bootstrap
+of one address allows the site again: it writes a new `updated_at` and keeps
+`revoked_at`. Before that, nothing is loaded or saved for the site.
+
+`revoked_at` stays so that a browser that opened before the revoke
+(`Session.openedAt`) can never save again, also after a bootstrap. A revoke of
+everything also writes the row `*`, which stops such a browser on a site that has
+no row yet. Active browser sessions are short-lived and may
 already hold cookies in memory, so revocation is a stored-profile cleanup boundary rather than
 remote logout; operators should use site sign-out or session close when a
 live session exists.
@@ -300,7 +348,10 @@ store-key decision are outside this repository.
 ## Frontend
 
 `apps/frontend/src/components/BrowserPanel.tsx` renders the live frame and
-the take-over / release controls. `ApprovalCard.tsx` renders the masked secret
+the take-over / release controls. After a failed read it keeps Stop and Hand back
+while the browser is open. On an employee's page it also says when the browser is
+closed, because a person can come from a help link too late. In a chat it hides.
+`ApprovalCard.tsx` renders the masked secret
 card, and `EmployeeBrowserProfiles.tsx` renders exact-origin bootstrap and
 revocation metadata inside Employee tool policy using the shared dashboard
 tokens. It talks to `browser-routes.ts`, never to

@@ -45,6 +45,7 @@ import { captureLiveDiff } from "./live-diff.js";
 import { runComputerCredentialIssue } from "./run-computer-credentials.js";
 import {
   captureCheckpoint,
+  checkpointIndexName,
   checkpointRef,
   pruneCheckpoints,
 } from "./git-checkpoint.js";
@@ -69,7 +70,7 @@ import { type AgentHarness, harnessWorkdir, stripProvider } from "./harness/type
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
 import type { RunTracer } from "./observability.js";
 import { runTraceSpanId } from "./run-trace.js";
-import { EMPLOYEE_FILES_NOTE, type EmployeeFile, type EmployeeFileChanges, placeEmployeeFiles } from "./employee-files.js";
+import { EMPLOYEE_FILES_NOTE, type EmployeeFile, type EmployeeFileChanges, EmployeeFilesError, namesClash, placeEmployeeFiles } from "./employee-files.js";
 import { placeRunAttachments, withAttachmentNote } from "./run-attachments.js";
 import { DUMMY_PROVIDER_KEY } from "./provider-gateway.js";
 import { runRepoSetup, setupOverlap } from "./repo-setup.js";
@@ -251,8 +252,12 @@ export const COMPUTER_PREVIEW_MESSAGE =
 export const DELIVERABLE_BLOB_CHUNK_BYTES = 196_608;
 export const DELIVERABLE_BLOB_READER = `const {spawn}=require("node:child_process");const id=process.argv[1],offset=Number(process.argv[2]);if(!/^[a-f0-9]{40,64}$/.test(id||"")||!Number.isSafeInteger(offset)||offset<0||offset>${MAX_BINARY_DELIVERABLE_BYTES})process.exit(2);const child=spawn("git",["--no-replace-objects","cat-file","blob",id],{stdio:["ignore","pipe","ignore"]});const chunks=[];let size=0;child.stdout.on("data",chunk=>{const start=Math.max(0,offset-size),end=Math.min(chunk.length,offset+${DELIVERABLE_BLOB_CHUNK_BYTES}-size);if(start<end)chunks.push(chunk.subarray(start,end));size+=chunk.length;if(size>${MAX_BINARY_DELIVERABLE_BYTES})child.kill()});child.on("error",()=>process.exitCode=1);child.on("close",code=>{if(code!==0)process.exitCode=1;else process.stdout.write(Buffer.concat(chunks).toString("base64"))});`;
 
-export const WORKSPACE_MANIFEST_READER = `const {spawnSync}=require("node:child_process");const ref=process.argv[1];if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64}|refs\\/shiba\\/checkpoints\\/[A-Za-z0-9_-]+\\/[0-9]+)$/.test(ref||""))process.exit(2);const out=spawnSync("git",["--no-replace-objects","ls-tree","-r","-z",ref,"--","out"],{maxBuffer:65537,timeout:60000});if(out.error||out.status!==0||out.stdout.length>65536)process.exit(1);process.stdout.write(JSON.stringify({tree:out.stdout.toString("base64")}));`;
+const MANIFEST_OVER_LIMIT = 3;
+export const WORKSPACE_MANIFEST_READER = `const {spawnSync}=require("node:child_process");const ref=process.argv[1];if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64}|refs\\/shiba\\/checkpoints\\/[A-Za-z0-9_-]+\\/[0-9]+)$/.test(ref||""))process.exit(2);const out=spawnSync("git",["--no-replace-objects","ls-tree","-r","-z",ref,"--","out"],{maxBuffer:65537,timeout:60000});if(out.error?.code==="ENOBUFS"||out.stdout?.length>65536)process.exit(${MANIFEST_OVER_LIMIT});if(out.error||out.status!==0)process.exit(1);process.stdout.write(JSON.stringify({tree:out.stdout.toString("base64")}));`;
 export const EMPLOYEE_FILES_MANIFEST_READER = WORKSPACE_MANIFEST_READER.replace('"--","out"', `"--","${EMPLOYEE_FILES_DIR}"`);
+// Whether the folder is still there, and the first names in it that the settled checkpoint does not have:
+// Git leaves out an ignored file without a word. `-o` without `--exclude-standard` lists every such file.
+export const EMPLOYEE_FILES_LEFTOVER_READER = `const {spawnSync}=require("node:child_process"),{lstatSync}=require("node:fs");const run=(args,env)=>spawnSync("git",["--no-replace-objects",...args],{maxBuffer:65537,timeout:60000,env:{...process.env,...env}});let folder=false;try{folder=lstatSync("${EMPLOYEE_FILES_DIR}").isDirectory()}catch{}const index=run(["rev-parse","--git-path","${checkpointIndexName(1)}"]);if(index.status!==0)process.exit(1);const out=run(["ls-files","-o","-z","--","${EMPLOYEE_FILES_DIR}"],{GIT_INDEX_FILE:index.stdout.toString().trim()});if(out.error?out.error.code!=="ENOBUFS":out.status!==0)process.exit(1);const names=out.stdout.toString().split("\\0").slice(0,-1).slice(0,20);process.stdout.write(JSON.stringify({folder,names:Buffer.from(JSON.stringify(names)).toString("base64")}));`;
 const WORKSPACE_BLOB_CHUNK_BYTES = 196_608;
 export const WORKSPACE_BLOB_READER = `const {spawnSync}=require("node:child_process");const id=process.argv[1],offset=Number(process.argv[2]);if(!/^[a-f0-9]{40,64}$/.test(id||"")||!Number.isSafeInteger(offset)||offset<0||offset>1048576)process.exit(2);const out=spawnSync("git",["--no-replace-objects","cat-file","blob",id],{maxBuffer:1048577,timeout:60000});if(out.error||out.status!==0||out.stdout.length>1048576)process.exit(1);process.stdout.write(out.stdout.subarray(offset,offset+196608).toString("base64"));`;
 
@@ -260,6 +265,8 @@ export const WORKSPACE_BLOB_READER = `const {spawnSync}=require("node:child_proc
 // Both endpoints are immutable OIDs returned before/after the harness turn;
 // neither the working tree, HEAD, nor mutable checkpoint refs are consulted.
 export const REPOSITORY_MANIFEST_READER = `const {spawnSync}=require("node:child_process");const refs=process.argv.slice(1);if(refs.length!==2||refs.some(ref=>!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(ref)))process.exit(2);const out=spawnSync("git",["--no-replace-objects","-c","core.fsmonitor=false","diff-tree","--raw","--no-commit-id","--no-renames","-r","-z",...refs,"--"],{maxBuffer:65537,timeout:60000});if(out.error||out.status!==0||out.stdout.length>65536)process.exit(1);process.stdout.write(JSON.stringify({changes:out.stdout.toString("base64")}));`;
+// The employee's saved files are not part of the result, so they must not use up its limit.
+export const ARTIFACT_MANIFEST_READER = REPOSITORY_MANIFEST_READER.replace('...refs,"--"', `...refs,"--",":(exclude)${EMPLOYEE_FILES_DIR}"`);
 export const REPOSITORY_BLOB_READER = `const {spawnSync}=require("node:child_process");const id=process.argv[1];if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id||""))process.exit(2);const out=spawnSync("git",["--no-replace-objects","cat-file","blob",id],{maxBuffer:100001,timeout:60000});if(out.error||out.status!==0||out.stdout.length>100000)process.exit(1);process.stdout.write(out.stdout.toString("base64"));`;
 
 export class SandboxRuntimeAdapter implements RuntimeAdapter {
@@ -371,7 +378,9 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         ["node", "-e", WORKSPACE_BLOB_READER] as const,
       ] : []),
       ...(input.employeeFiles ? [
+        ["node", "-e", ARTIFACT_MANIFEST_READER] as const,
         ["node", "-e", EMPLOYEE_FILES_MANIFEST_READER] as const,
+        ["node", "-e", EMPLOYEE_FILES_LEFTOVER_READER] as const,
         ["node", "-e", WORKSPACE_BLOB_READER] as const,
       ] : []),
       harnessExecPrefix,
@@ -739,7 +748,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           : collectRepositoryChanges(scoped, workdir, baselineCommit, settledCommit, {
             signal: opts?.signal,
             expectedDeliverables: input.expectedDeliverables,
-            ...(input.employeeFiles ? { ignoreDirectory: EMPLOYEE_FILES_DIR } : {}),
+            withoutEmployeeFiles: input.employeeFiles,
             exportDiff: opts?.exportDiff,
             onDiffExported: (key) => milestone("diff.exported", key),
           }),
@@ -872,9 +881,11 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       if (input.employeeFiles && opts?.onEmployeeFiles) {
         try {
           opts.onEmployeeFiles(await collectEmployeeFileChanges(scoped, workdir, baselineCommit, settledCommit, opts.signal));
-        } catch {
-          // The caller sees that no files arrived and says so. The finished task stays finished.
+        } catch (error) {
+          // The finished task stays finished, and the saved files stay as they were.
           throwIfAborted(opts.signal);
+          opts.onEmployeeFiles({ files: [], removed: [], skipped: [], held: [],
+            problem: error instanceof EmployeeFilesError ? error.message : "the changes of this task could not be read." });
         }
       }
       if (computer && (opts?.exportComputerScreenshot || opts?.exportComputerRecording)) {
@@ -1582,10 +1593,12 @@ const REGULAR_FILE_RECORD = /^(?:100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/;
 /** The raw Git tree records of one folder in an immutable snapshot. */
 async function readWorkspaceTree(
   ops: SandboxOps, workdir: string, reader: string, checkpoint: string, signal?: AbortSignal,
+  overLimit = new Error("Workspace output manifest exceeds its limit."),
 ): Promise<string[]> {
   const manifest = await ops.exec(shellJoin(["node", "-e", reader, checkpoint]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 90_000,
   });
+  if (manifest.exitCode === MANIFEST_OVER_LIMIT) throw overLimit;
   let tree: string;
   try {
     const payload: unknown = JSON.parse(manifest.stdout);
@@ -1675,20 +1688,38 @@ export async function collectWorkspaceChanges(
   return { files, changedFiles: files.map((file) => file.path), diff: "" };
 }
 
+/** What the settled checkpoint cannot show: a missing folder, and files that Git left out. */
+async function readEmployeeFilesLeftovers(ops: SandboxOps, workdir: string, signal?: AbortSignal): Promise<{ folder: boolean; names: string[] }> {
+  const read = await ops.exec(shellJoin(["node", "-e", EMPLOYEE_FILES_LEFTOVER_READER]), {
+    cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 120_000,
+  });
+  if (read.exitCode !== 0) throw new Error("The folder could not be read.");
+  const { folder, names } = JSON.parse(read.stdout) as { folder: boolean; names: string };
+  return { folder, names: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(names), (character) => character.charCodeAt(0)))) as string[] };
+}
+
 /**
  * What a task changed in its employee's lasting files. A file that cannot be kept
  * is named, not thrown: it must not cost the person a finished task.
+ *
+ * A saved file that is gone can be a file that got a name that cannot be kept, maybe
+ * with new content. So it counts as removed only when the folder is still there and
+ * all of it could be kept. If not, it is `held`: the saved copy stays.
  */
 export async function collectEmployeeFileChanges(
   ops: SandboxOps, workdir: string, baseline: string, settled: string, signal?: AbortSignal,
 ): Promise<EmployeeFileChanges> {
   const name = (entry: string) => entry.slice(entry.indexOf("\t") + EMPLOYEE_FILES_DIR.length + 2);
+  // A name can hold a line break, and these names go into the summary.
+  const shown = (path: string) => path.replace(/\p{Cc}+/gu, " ");
+  const tooMany = new EmployeeFilesError(`the folder has too many files. An employee can keep at most ${MAX_WORKSPACE_ARTIFACT_FILES} files.`);
   const before = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, baseline, signal);
-  const after = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, settled, signal);
-  if (after.some((entry) => name(entry) === "")) throw new Error("The folder was replaced by a file or a link.");
+  const after = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, settled, signal, tooMany);
+  const leftovers = await readEmployeeFilesLeftovers(ops, workdir, signal);
+  const hidden = leftovers.names.map((path) => path.slice(EMPLOYEE_FILES_DIR.length + 1));
+  if (after.some((entry) => name(entry) === "") || hidden.includes("")) throw new Error("The folder was replaced by a file or a link.");
   const present = new Set(after.map(name));
-  const changes: EmployeeFileChanges = { files: [], removed: [], skipped: [] };
-  const notKept = new Set<string | undefined>();
+  const changes: EmployeeFileChanges = { files: [], removed: [], skipped: hidden.map(shown), held: [] };
   const unchanged = new Set(before);
   let total = 0;
   for (const entry of after) {
@@ -1699,17 +1730,22 @@ export async function collectEmployeeFileChanges(
     const bytes = objectId && isWorkspaceArtifactPath(`${WORKSPACE_OUTPUT_PREFIX}${path}`)
       ? await workspaceBlobSize(ops, workdir, path, objectId, signal) : Number.POSITIVE_INFINITY;
     if (!objectId || bytes > MAX_WORKSPACE_ARTIFACT_BYTES) {
-      changes.skipped.push(path);
-      if (objectId) notKept.add(objectId);
+      changes.skipped.push(shown(path));
       continue;
     }
     total += bytes;
-    if (changes.files.length >= MAX_WORKSPACE_ARTIFACT_FILES || total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new Error("The employee's files are over the limit.");
+    if (changes.files.length >= MAX_WORKSPACE_ARTIFACT_FILES) throw tooMany;
+    if (total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new EmployeeFilesError("the changed files are over 8 MB.");
     changes.files.push(await readWorkspaceBlob(ops, workdir, path, objectId, bytes, signal));
   }
-  // After a rename to a name that cannot be kept, the saved copy is the only one left.
-  changes.removed = before.filter((entry) => !present.has(name(entry)) && !notKept.has(REGULAR_FILE_RECORD.exec(entry)?.[1])).map(name);
-  return changes;
+  const gone = before.map(name).filter((path) => !present.has(path));
+  if (leftovers.folder && changes.skipped.length === 0) return { ...changes, removed: gone };
+  // The merge would remove a held file to make room for a new one with its name.
+  const clashes = (file: EmployeeFile) => gone.some((path) => namesClash(path, file.path));
+  return {
+    files: changes.files.filter((file) => !clashes(file)), removed: [],
+    skipped: [...changes.skipped, ...changes.files.filter(clashes).map((file) => file.path)], held: gone,
+  };
 }
 
 function summarizeRun(
@@ -1830,15 +1866,15 @@ export async function collectRepositoryChanges(
     expectedDeliverables?: string[];
     exportDiff?: (diff: string) => Promise<string>;
     onDiffExported?: (key: string) => void;
-    /** A folder that is not part of the result. */
-    ignoreDirectory?: string;
+    /** The employee's saved files are not part of the result. */
+    withoutEmployeeFiles?: boolean;
   } = {},
 ): Promise<CollectedChanges> {
   if (!isGitObjectId(baseline) || !isGitObjectId(settled)) {
     throw new Error("Repository capture requires immutable checkpoint identities.");
   }
   const signal = opts.signal;
-  const manifest = await ops.exec(shellJoin(["node", "-e", REPOSITORY_MANIFEST_READER, baseline, settled]), {
+  const manifest = await ops.exec(shellJoin(["node", "-e", opts.withoutEmployeeFiles ? ARTIFACT_MANIFEST_READER : REPOSITORY_MANIFEST_READER, baseline, settled]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 90_000,
   });
   let records: string[];
@@ -1854,8 +1890,6 @@ export async function collectRepositoryChanges(
   } catch {
     throw new Error("Repository change manifest is malformed, truncated, or exceeds its limit.");
   }
-  const ignored = opts.ignoreDirectory;
-  if (ignored !== undefined) records = records.filter((_, index) => !`${records[index - (index % 2) + 1]}/`.startsWith(`${ignored}/`));
   if (records.length / 2 > MAX_CAPTURED_FILES) {
     throw new Error(`Run changed ${records.length / 2} files; capture limit is ${MAX_CAPTURED_FILES}. Narrow the task or raise MAX_CAPTURED_FILES.`);
   }
@@ -1875,7 +1909,7 @@ export async function collectRepositoryChanges(
     changes.push({ path, objectId: deleted ? null : match[4]! });
   }
   const diffResult = await ops.exec(shellJoin(["git", "--no-replace-objects", "diff", "--no-ext-diff", "--no-textconv", "--no-color", baseline, settled, "--",
-    ...(ignored !== undefined ? [".", `:(exclude)${ignored}`] : [])]), {
+    ...(opts.withoutEmployeeFiles ? [".", `:(exclude)${EMPLOYEE_FILES_DIR}`] : [])]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 20_000_000,
   });
   if (diffResult.exitCode !== 0) throw new Error(`git diff failed with exit code ${diffResult.exitCode}.`);

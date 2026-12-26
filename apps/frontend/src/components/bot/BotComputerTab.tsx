@@ -1,9 +1,8 @@
 import type { ComputerDisplay, RunStatus } from "@shiba/shared";
-import { EmployeeBrowserPanel } from "../BrowserPanel";
 import { useEmployeeAccessLevel } from "../employees/useEmployeeAccessLevel";
-import { RunComputerPanel } from "../RunComputerPanel";
 import { BotSectionState, botRunsScopeNote, type BotRunsScope } from "./BotPanel";
 import { EmployeeFiles } from "./EmployeeFiles";
+import { EmployeeLiveScreen } from "./EmployeeLiveScreen";
 import { TabsPanel } from "../ui/Tabs";
 
 export interface BotPairedComputer {
@@ -59,24 +58,6 @@ const relative = (timestamp: number): string => {
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 };
 
-/** What this employee has on screen now: its own browser, and the desktop of a running task. */
-function LiveScreen({ employee, workspaceId, run }: { employee: { id: string; name: string }; workspaceId?: string; run?: BotRunRow }) {
-  const [access] = useEmployeeAccessLevel(employee.id, workspaceId, undefined);
-  const canControlBrowser = !workspaceId || (access.status === "ready" && access.level === "manage");
-  return (
-    <section aria-labelledby="bot-computer-live" className="flex flex-col gap-2">
-      <h3 id="bot-computer-live" className="text-xs font-medium text-(--muted-foreground-2)">Live screen</h3>
-      <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
-        {canControlBrowser
-          ? `The browser and desktop show here while ${employee.name} uses them. Take control to sign in or to help, then hand back.`
-          : `The desktop shows here while ${employee.name} uses it. Only people who manage this employee can see its browser.`}
-      </p>
-      {canControlBrowser ? <EmployeeBrowserPanel employeeId={employee.id} name={employee.name} workspaceId={workspaceId} /> : null}
-      {run ? <RunComputerPanel runId={run.runId} sessionId={run.sessionId} status={run.status} display={run.computerDisplay} /> : null}
-    </section>
-  );
-}
-
 export function BotComputerTab({
   employee,
   workspaceId,
@@ -107,12 +88,17 @@ export function BotComputerTab({
   const paired = runtime?.paired ?? [];
   const cloudSandbox = runtime?.sandboxProvider ?? configuredSandbox;
   const waiting = pendingApprovals;
+  const [access] = useEmployeeAccessLevel(employee?.id ?? "", employee ? workspaceId : undefined, undefined);
   return (
     <TabsPanel value="computer" id="agent-panel-computer" className="flex flex-col gap-4 pt-2">
       {employee ? (
-        <LiveScreen employee={employee} workspaceId={workspaceId} run={runs.find((run) => run.computer && run.status === "running")} />
+        <EmployeeLiveScreen employee={employee} workspaceId={workspaceId} canControlBrowser={!workspaceId || (access.status === "ready" && access.level === "manage")}
+          run={runs.find((run) => run.computer && run.status === "running")} />
       ) : null}
-      {employee && !workspaceId ? <EmployeeFiles employeeId={employee.id} name={employee.name} /> : null}
+      {employee && !workspaceId ? (
+        <EmployeeFiles key={employee.id} employeeId={employee.id} name={employee.name}
+          finishedRuns={runs.filter((run) => run.status !== "pending" && run.status !== "running").map((run) => run.runId).join()} />
+      ) : null}
       <section aria-labelledby="bot-computer-where" className="flex flex-col gap-2">
         <h3 id="bot-computer-where" className="text-xs font-medium text-(--muted-foreground-2)">Where this employee runs</h3>
         <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
@@ -166,12 +152,12 @@ export function BotComputerTab({
           <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
             {paired.every((computer) => computer.state === "incompatible")
               ? `Local execution cannot run ${runtime.harness || "this coding tool"} on a paired computer. Change the coding tool, or start the employee in the cloud sandbox.`
-              : "No paired computer can start this employee right now. Free one up in Settings → Computers, or start it in the cloud sandbox."}
+              : "No paired computer can start this employee right now. Free one up in Settings → Remote access, or start it in the cloud sandbox."}
           </p>
         ) : null}
         {runtime && !runtime.loading && !runtime.error && paired.length === 0 ? (
           <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
-            No computer is paired with this workspace. Pair one in Settings → Computers, or start the employee in the cloud sandbox.
+            No computer is paired with this workspace. Pair one in Settings → Remote access, or start the employee in the cloud sandbox.
           </p>
         ) : null}
         <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
