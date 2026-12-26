@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { SHIBA_CHROME_EXTENSION_ID, chromeBrowserPendingResponseSchema } from "@shiba/shared";
+import { SHIBA_CHROME_EXTENSION_ID, chromeBrowserCommandStatusResponseSchema, chromeBrowserPendingResponseSchema } from "@shiba/shared";
 
 type ChromeRuntime = {
   sendMessage?: (extensionId: string, message: unknown, callback?: (response: unknown) => void) => void;
@@ -35,8 +35,8 @@ export function ChromeBrowserBridge({ sessionId = "default" }: { sessionId?: str
     let extensionAnswers = false;
     const isCancelled = async (commandId: string) => {
       const response = await fetch(`/api/chrome-browser/command${sessionQuery ? `${sessionQuery}&` : "?"}id=${commandId}`, { cache: "no-store" }).catch(() => null);
-      const body = response?.ok ? await response.json().catch(() => null) as { status?: unknown } | null : null;
-      return body?.status === "cancelled";
+      const parsed = chromeBrowserCommandStatusResponseSchema.safeParse(response?.ok ? await response.json().catch(() => null) : null);
+      return parsed.data?.status === "cancelled";
     };
     // The extension cannot see a chat stop, so this page looks for one until the command ends, also when another chat is open.
     const runCommand = async (command: { id: string }) => {

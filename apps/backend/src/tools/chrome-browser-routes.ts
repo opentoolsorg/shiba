@@ -1,4 +1,4 @@
-import { chromeBrowserInputSchema, chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, verifyStandinEnabled } from "@shiba/shared";
+import { chromeBrowserInputSchema, chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, verifyStandinEnabled, type ChromeBrowserCommandStatusResponse } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "../env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
@@ -64,8 +64,8 @@ export async function handleChromeBrowserBridge(request: Request, env: Env): Pro
       if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
       const commandId = url.searchParams.get("id") ?? "";
       if (!/^[a-f0-9]{32}$/.test(commandId)) return json({ error: "Invalid Chrome browser command id." }, 400);
-      const { status } = await browserCommand<{ status: string }>(env, key, { kind: "chrome-status", actor: thread.actor, runId: thread.name, commandId });
-      return json({ status });
+      const { status } = await browserCommand<ChromeBrowserCommandStatusResponse>(env, key, { kind: "chrome-status", actor: thread.actor, runId: thread.name, commandId });
+      return json({ status } satisfies ChromeBrowserCommandStatusResponse);
     }
     const refusal = rejectCrossOriginMutation(request) ?? rejectNonJsonMutation(request);
     if (refusal) return refusal;

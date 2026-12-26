@@ -61,6 +61,12 @@ export const chromeBrowserPendingResponseSchema = z.strictObject({
 });
 export type ChromeBrowserPendingResponse = z.output<typeof chromeBrowserPendingResponseSchema>;
 
+export const chromeBrowserCommandStatusSchema = z.enum(["pending", "claimed", "done", "cancelled", "expired"]);
+export type ChromeBrowserCommandStatus = z.output<typeof chromeBrowserCommandStatusSchema>;
+
+export const chromeBrowserCommandStatusResponseSchema = z.strictObject({ status: chromeBrowserCommandStatusSchema });
+export type ChromeBrowserCommandStatusResponse = z.output<typeof chromeBrowserCommandStatusResponseSchema>;
+
 export const chromeBrowserResultPostSchema = z.strictObject({
   version: z.literal(CHROME_BROWSER_PROTOCOL_VERSION),
   commandId: z.string().regex(/^[a-f0-9]{32}$/),

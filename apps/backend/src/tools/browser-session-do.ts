@@ -1,3 +1,4 @@
+import type { ChromeBrowserCommandStatus } from "@shiba/shared";
 import { DurableObject } from "cloudflare:workers";
 import type { Browser, Page, Target } from "@cloudflare/puppeteer";
 import { audit } from "../audit.js";
@@ -98,7 +99,7 @@ type ChromeCommandState = {
   input: Extract<BrowserCommand, { kind: "chrome-enqueue" }>["input"];
   createdAt: number;
   expiresAt: number;
-  status: "pending" | "claimed" | "done" | "cancelled" | "expired";
+  status: ChromeBrowserCommandStatus;
   claimedAt?: number;
   result?: Extract<BrowserCommand, { kind: "chrome-result" }>["result"];
 };

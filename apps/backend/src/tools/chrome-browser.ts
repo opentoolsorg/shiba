@@ -5,6 +5,7 @@ import {
   selectorTargetsSensitiveField,
   type ChromeBrowserInput,
   type ChromeBrowserResult,
+  type ChromeBrowserCommandStatus,
 } from "@shiba/shared";
 import { Effect } from "effect";
 import { RunFailure, runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
@@ -38,7 +39,7 @@ export function chromeBrowserNeedsApproval(input: ChromeBrowserInput): boolean {
 }
 
 type StatusResponse = {
-  status: "pending" | "claimed" | "done" | "cancelled" | "expired";
+  status: ChromeBrowserCommandStatus;
   result?: ChromeBrowserResult;
   stopped?: boolean;
 };
