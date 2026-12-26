@@ -109,7 +109,7 @@ export async function enableEmployeeEmail(env: Env, agent: CustomAgentRecord, in
     const updated = await updateCustomAgent(env, agent.orgId, agent.id, {
       ...agent.config,
       emailRouting: { enabled: true, address: claim.address, allowedSenders },
-    }, input.expectedVersion);
+    }, agent.version, { keepTools: true });
     if (existing?.enabled && existing.address !== claim.address) {
       // The committed route is the live one. A transient old-claim cleanup
       // failure must not roll back the new claim; the stale row is already
@@ -147,7 +147,7 @@ export async function disableEmployeeEmail(env: Env, agent: CustomAgentRecord, e
     return await updateCustomAgent(env, agent.orgId, agent.id, {
       ...agent.config,
       emailRouting: { ...routing, enabled: false },
-    }, expectedVersion);
+    }, agent.version, { keepTools: true });
   } catch (error) {
     // A racing unrelated profile update can win the D1 compare-and-swap after
     // the precheck. Restore the claim only if that winning config still keeps

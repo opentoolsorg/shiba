@@ -270,6 +270,22 @@ describe("team workspace settings", () => {
     await screen.findByText(text);
   });
 
+  it.each([
+    [{ enabled: false, reason: "Not set up." }, true, true],
+    [{ enabled: true }, true, false],
+    // With Cloudflare Access there is no account to create, so the policy is not asked for.
+    [{ enabled: false }, false, false],
+  ])("says that a new person needs email only when new accounts are off (%o, built-in sign-in %s)", async (policy, nativeSession, warns) => {
+    const fetcher = vi.fn(async (path: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json(String(path) === "/api/auth/invitation-policy" ? policy : { workspace: detail() }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} nativeSession={nativeSession} />);
+    await loaded();
+    await act(async () => {});
+    expect(fetcher.mock.calls.some(([path]) => path === "/api/auth/invitation-policy")).toBe(nativeSession);
+    expect(screen.queryByText(/A new person cannot create an account yet/) !== null).toBe(warns);
+  });
+
   it("creates a link once, rechecks membership before fragment-safe clipboard copy and revokes it", async () => {
     let revoked = false;
     const copy = vi.fn(async (_text: string) => {});

@@ -49,7 +49,7 @@ import {
   ServerIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
-  Square01Icon,
+  StopIcon,
   SquareChartGanttIcon,
   StarIcon,
   StickyNote01Icon,
@@ -111,7 +111,7 @@ export const Pin = defineIcon("Pin", LicensePinIcon);
 export const Plug = defineIcon("Plug", PlugIcon);
 export const Server = defineIcon("Server", ServerIcon);
 export const ShieldCheck = defineIcon("ShieldCheck", ShieldCheckIcon);
-export const Square = defineIcon("Square", Square01Icon);
+export const Square = defineIcon("Square", StopIcon);
 export const Users = defineIcon("Users", UserMultiple02Icon);
 export const GanttChart = defineIcon("GanttChart", SquareChartGanttIcon);
 export const Kanban = defineIcon("Kanban", KanbanIcon);

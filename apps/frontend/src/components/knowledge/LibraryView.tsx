@@ -14,8 +14,9 @@ import { saveResource } from "./library-resource";
 import { LibraryTopBar } from "./library/topbar";
 import { LibrarySidebar, SearchInput, SectionSelect, type AgentLook } from "./library/sidebar";
 
-function emptyTitle(section: Section, searching: boolean): string {
+function emptyTitle(section: Section, searching: boolean, generatedOnly: boolean): string {
   if (searching) return "Nothing matches";
+  if (generatedOnly) return "Nothing generated here";
   if (section.kind === "deleted") return "No deleted files";
   if (section.kind === "deleted-agents") return "No files from deleted AI employees";
   if (section.kind === "recent") return "No files in the last 7 days";
@@ -23,6 +24,8 @@ function emptyTitle(section: Section, searching: boolean): string {
 }
 
 const notice = "mb-4 flex items-center gap-2 rounded-lg bg-(--surface-muted) px-3 py-2 text-sm text-(--muted-foreground-2)";
+
+const tabClass = (active: boolean) => `inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-sm font-medium outline-hidden transition-colors focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 touch:px-3 ${active ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--surface-muted) hover:text-(--fg)"}`;
 
 const GRID_CLASS: Record<ViewMode, string> = {
   masonry: "columns-[220px] gap-2",
@@ -51,6 +54,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [generatedOnly, setGeneratedOnly] = useState(false);
   const [history, setHistory] = useState<{ stack: Section[]; index: number }>({ stack: [{ kind: "all" }], index: 0 });
   const [view, setViewState] = useState<ViewMode>(readView);
   const [selectMode, setSelectMode] = useState(false);
@@ -95,11 +99,14 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
     const needle = query.trim().toLowerCase();
     return allItems.filter((item) => inSection(item, section, now))
       .filter((item) => typeFilter === "all" || item.type === typeFilter)
+      .filter((item) => !generatedOnly || item.generated)
       .filter((item) => !needle || itemText(item).includes(needle))
       .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt));
-  }, [allItems, section, typeFilter, query, now]);
+  }, [allItems, section, typeFilter, generatedOnly, query, now]);
   const sectionItems = useMemo(() => allItems.filter((item) => inSection(item, section, now)), [allItems, section, now]);
-  const typeCount = (type: TypeFilter) => type === "all" ? sectionItems.length : sectionItems.filter((item) => item.type === type).length;
+  const count = (type: TypeFilter, generated: boolean) => sectionItems.filter((item) => (type === "all" || item.type === type) && (!generated || item.generated)).length;
+  const typeCount = (type: TypeFilter) => count(type, generatedOnly);
+  const generatedCount = count(typeFilter, true);
 
   const toggleSelected = (id: string) => setSelected((current) => {
     const next = new Set(current);
@@ -114,7 +121,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
     }
   };
 
-  const showTabs = data !== null && !error && (visible.length > 0 || typeFilter !== "all");
+  const showTabs = data !== null && !error && (visible.length > 0 || typeFilter !== "all" || generatedOnly);
 
   return <div className="flex min-h-0 flex-1 overflow-hidden bg-(--bg) text-(--fg)">
     <LibrarySidebar data={data} section={section} onSection={setSection} query={query} onQuery={setQuery} agentLooks={agentLooks} pinned={pinned} onTogglePin={togglePin} onNewThread={onNewThread} newThreadDisabledReason={newThreadDisabledReason} pages={pages} />
@@ -132,15 +139,19 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
         <SearchInput query={query} onQuery={setQuery} />
       </div>
       {showTabs ? <nav aria-label="File types" className="mb-3 flex gap-1 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
-        {TYPE_TABS.filter(([type]) => type === "all" || type === typeFilter || typeCount(type) > 0).map(([type, label]) => <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-sm font-medium outline-hidden transition-colors focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 touch:px-3 ${typeFilter === type ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--surface-muted) hover:text-(--fg)"}`}>{label}{" "}<span className={`tabular-nums ${typeFilter === type ? "text-(--muted-foreground-1)" : ""}`}>{typeCount(type)}</span></button>)}
+        {generatedOnly || generatedCount > 0 ? <>
+          <button type="button" aria-pressed={generatedOnly} onClick={() => setGeneratedOnly((on) => !on)} className={tabClass(generatedOnly)}>Generated{" "}<span className={`tabular-nums ${generatedOnly ? "text-(--muted-foreground-1)" : ""}`}>{generatedCount}</span></button>
+          <span aria-hidden="true" className="my-1 w-px shrink-0 bg-(--border-1)" />
+        </> : null}
+        {TYPE_TABS.filter(([type]) => type === "all" || type === typeFilter || typeCount(type) > 0).map(([type, label]) => <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} className={tabClass(typeFilter === type)}>{label}{" "}<span className={`tabular-nums ${typeFilter === type ? "text-(--muted-foreground-1)" : ""}`}>{typeCount(type)}</span></button>)}
       </nav> : null}
       {data?.incomplete ? <p role="status" className={notice}><AlertCircle size={15} aria-hidden="true" />Some sources could not be loaded{data.incompleteSources?.length ? `: ${data.incompleteSources.join(", ")}` : ""}. Counts reflect the sources that answered.</p> : null}
-      {data?.truncated ? <p role="status" className={notice}>This library is large; the first 500 items are shown.</p> : null}
+      {data?.truncated ? <p role="status" className={notice}>This library is large, so only the newest items show.</p> : null}
       {error ? <LoadErrorState message={error} onRetry={refresh} />
         : data === null ? <LibraryLoadingRows />
         : visible.length === 0 ? <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-          <p className="text-[13px] font-medium text-(--fg)">{emptyTitle(section, searching)}</p>
-          {!searching && section.kind === "all" && typeFilter === "all" ? <p className="max-w-prose text-[13px] text-(--muted-foreground-1)">Your files, media, notes, pages and finished work show here.</p> : null}
+          <p className="text-[13px] font-medium text-(--fg)">{emptyTitle(section, searching, generatedOnly)}</p>
+          {!searching && !generatedOnly && section.kind === "all" && typeFilter === "all" ? <p className="max-w-prose text-[13px] text-(--muted-foreground-1)">Your files, media, notes, pages and finished work show here.</p> : null}
           {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-full bg-(--surface-muted) px-3 text-[13px] text-(--fg) outline-hidden transition-colors hover:bg-(--surface-subtle) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11">Clear search</button> : null}
         </div>
         : <ul className={GRID_CLASS[view]}>{visible.map((item) => <li key={item.id} className={view === "masonry" ? "mb-2 break-inside-avoid" : ""}><LibraryCard item={item} workspaceId={workspaceId} view={view} selectMode={selectMode} selected={selected.has(item.id)} onToggle={() => toggleSelected(item.id)} onOpen={onOpen && ((opened) => opened.open && onOpen(opened.open))} /></li>)}</ul>}

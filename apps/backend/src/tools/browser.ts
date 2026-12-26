@@ -7,6 +7,11 @@ import { browserStepsSchema, type BrowserSnapshot } from "./browser-page.js";
 
 type BrowserEnv = Pick<Env, "BrowserSession">;
 
+/** A selector that names a password or code field. The registered browser_type refuses it, also after an approval. */
+export function selectorIsCredential(selector: string): boolean {
+  return /password|passwd|passcode|one-time-code/i.test(selector);
+}
+
 export function browserOpen(env: BrowserEnv, key: BrowserTarget, runId: string, url: string, profile?: BrowserProfileRef) {
   return browserCommand<{ sessionId: string; title: string; url: string; snapshot: BrowserSnapshot }>(env, key, { kind: "open", runId, url, ...(profile ? { profile } : {}) });
 }

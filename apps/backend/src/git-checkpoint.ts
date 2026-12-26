@@ -84,6 +84,9 @@ async function git(
   return result.stdout;
 }
 
+/** The temporary index of a checkpoint. It stays in `.git` until the sandbox ends. */
+export const checkpointIndexName = (seq: number): string => `shiba-checkpoint-index-${seq}`;
+
 /**
  * Commit the entire worktree (tracked + untracked) to `ref` via a temporary
  * index, leaving HEAD, the real index, and the user's branch untouched.
@@ -91,7 +94,8 @@ async function git(
  *
  * `git add -A` skips an ignored file only while the index does not have it. With
  * `earlier`, each file of that commit stays tracked, so a new `.gitignore` or a
- * new repository inside the folder does not make a file look deleted.
+ * new repository inside the folder does not make a file look deleted. A task that
+ * made a new `.git` no longer has `earlier`; its work must still be captured.
  */
 export async function captureCheckpoint(
   ops: CheckpointOps,
@@ -105,7 +109,7 @@ export async function captureCheckpoint(
   const gitDir = (await git(ops, workdir, ["rev-parse", "--git-dir"], undefined, signal)).trim();
   // Inside .git so it never shows up as an untracked worktree file; it dies
   // with the sandbox, so there is nothing to unlink.
-  const tmpIndex = `${gitDir}/shiba-checkpoint-index-${seq}`;
+  const tmpIndex = `${gitDir}/${checkpointIndexName(seq)}`;
   const env = {
     GIT_INDEX_FILE: tmpIndex,
     GIT_AUTHOR_NAME: "shiba",
@@ -113,7 +117,10 @@ export async function captureCheckpoint(
     GIT_COMMITTER_NAME: "shiba",
     GIT_COMMITTER_EMAIL: "shiba@shiba.local",
   };
-  await git(ops, workdir, ["read-tree", ...(earlier ? [earlier] : []), "HEAD"], env, signal);
+  const known = earlier !== undefined && (await ops.exec(
+    shellJoin(["git", "--no-replace-objects", "cat-file", "-e", `${earlier}^{commit}`]), { cwd: workdir, timeoutMs: 60_000, signal },
+  )).exitCode === 0;
+  await git(ops, workdir, ["read-tree", ...(known ? [earlier] : []), "HEAD"], env, signal);
   await git(ops, workdir, ["add", "-A"], env, signal);
   const tree = (await git(ops, workdir, ["write-tree"], env, signal)).trim();
   const commit = (

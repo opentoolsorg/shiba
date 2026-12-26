@@ -136,6 +136,16 @@ describe("ephemeral profile intake", () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
+  it.each(["request", "profile"])("refuses a required output in the folder of the saved files, and says why (%s)", async (source) => {
+    const [own, asked] = source === "profile" ? ["employee-files/report.md", "report.md"] : ["report.md", "employee-files/report.md"];
+    mocks.resolveCustom.mockResolvedValue({ ...PROFILE, config: { ...PROFILE.config, expectedDeliverables: [own] } });
+    const f = fixture();
+    const response = await f.queue({ workspaceTarget: undefined, executionTarget: { kind: "artifact-workspace", workspaceName: "Work", expectedDeliverables: [asked] }, expectedDeliverables: [asked] });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining("Required outputs cannot be in employee-files/.") });
+    expect(f.instance.state.pendingApprovals ?? []).toEqual([]);
+  });
+
   it.each(["executionTarget", "workspaceTarget"])("pins the human %s instead of the model destination or profile repository", async (field) => {
     const target = { kind: "artifact-workspace", workspaceId: "human-choice", expectedDeliverables: ["out/human.md"] };
     const metadata = {
