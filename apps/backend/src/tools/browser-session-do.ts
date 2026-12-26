@@ -109,6 +109,8 @@ type ChromeRelayState = {
   runId: string;
   stoppedAt?: number;
   usedReconnectNonces?: string[];
+  // Cancel may reach the relay before an interrupted enqueue, so keep its id until expiry.
+  cancelledEnqueueIds?: Array<{ id: string; expiresAt: number }>;
   commands: ChromeCommandState[];
 };
 
@@ -1102,7 +1104,7 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async readChromeRelay(runId: string): Promise<ChromeRelayState> {
     const now = Date.now();
-    const empty = { actor: "", runId, commands: [] } satisfies ChromeRelayState;
+    const empty: ChromeRelayState = { actor: "", runId, commands: [] };
     const stored = await this.ctx.storage.get<ChromeRelayState>("chrome-relay");
     const relay = stored && stored.runId === runId ? stored : empty;
     const commands = relay.commands
@@ -1132,7 +1134,7 @@ export class BrowserSession extends DurableObject<Env> {
             }
           : command,
       );
-    return { ...relay, commands };
+    return { ...relay, commands, cancelledEnqueueIds: relay.cancelledEnqueueIds?.filter((entry) => entry.expiresAt > now) };
   }
 
   private async writeChromeRelay(relay: ChromeRelayState): Promise<void> {
@@ -1185,6 +1187,20 @@ export class BrowserSession extends DurableObject<Env> {
             },
             409,
           );
+        const id = command.commandId ?? crypto.randomUUID().replaceAll("-", "");
+        if (!/^[a-f0-9]{32}$/.test(id)) throw new BrowserCommandError("Invalid Chrome browser command id.");
+        if (command.enqueueDeadlineAt !== undefined &&
+          (!Number.isFinite(command.enqueueDeadlineAt) || command.enqueueDeadlineAt <= Date.now()))
+          throw new BrowserCommandError("The Chrome browser enqueue deadline expired.");
+        if (relay.cancelledEnqueueIds?.some((entry) => entry.id === id))
+          throw new BrowserCommandError("The Chrome browser action was already cancelled.");
+        // An accidental retry of a known id must not enqueue the same action a second time.
+        const existing = relay.commands.find((item) => item.id === id);
+        if (existing) {
+          if (relay.actor !== command.actor || JSON.stringify(existing.input) !== JSON.stringify(command.input))
+            throw new BrowserCommandError("Chrome browser command id already used for another action.");
+          return json({ commandId: id, state: "queued" });
+        }
         if (
           relay.commands.filter((item) => item.status === "pending" || item.status === "claimed")
             .length >= 8
@@ -1192,7 +1208,6 @@ export class BrowserSession extends DurableObject<Env> {
           throw new BrowserCommandError("Too many Chrome browser actions are waiting.");
         }
         const now = Date.now();
-        const id = command.commandId ?? crypto.randomUUID().replaceAll("-", "");
         const item: ChromeCommandState = {
           id,
           input: command.input,
@@ -1218,9 +1233,16 @@ export class BrowserSession extends DurableObject<Env> {
         });
       }
       case "chrome-cancel": {
-        // One action only: the session stays open. A finished action keeps its result.
+        // If enqueue has not reached us, retain the cancellation so a delayed request cannot queue it.
+        const missing = !relay.commands.some((item) => item.id === command.commandId);
+        const cancelledEnqueueIds = relay.cancelledEnqueueIds ?? [];
         await this.writeChromeRelay({
           ...relay,
+          cancelledEnqueueIds: missing && /^[a-f0-9]{32}$/.test(command.commandId) &&
+            !cancelledEnqueueIds.some((entry) => entry.id === command.commandId)
+            ? [...cancelledEnqueueIds, { id: command.commandId, expiresAt: Date.now() + CHROME_COMMAND_TTL_MS }]
+            : cancelledEnqueueIds,
+          // One action only: the session stays open. A finished action keeps its result.
           commands: relay.commands.map((item) =>
             item.id === command.commandId && (item.status === "pending" || item.status === "claimed")
               ? {
