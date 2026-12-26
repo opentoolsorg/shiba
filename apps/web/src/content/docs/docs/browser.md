@@ -16,14 +16,14 @@ Browser works only in your own private threads. Shared rooms cannot use it.
 
 If **Browser** is greyed out, it is not configured on your installation. Ask your administrator.
 
-Shiba asks for approval before it submits a form, and before most clicks and typing. For passwords and codes, use a [saved login](#use-a-saved-login), a [masked card](#enter-a-secret-once) or **Take over**.
+Shiba asks for approval before it submits a form, and before most clicks and typing. It never types into a password or code field, also after you approve. For those, use a [saved login](#use-a-saved-login), a [masked card](#enter-a-secret-once) or **Take over**.
 
 Only the signed-in owner of the thread can see or control this browser. The audit log records each take-over and hand-back.
 
 ### When the browser closes
 
 - It closes when the Chat reply ends, unless an approval is still waiting.
-- It closes after three minutes with no action from you or Shiba. Watching does not reset the timer.
+- In Chat, it closes after three minutes with no action from you or Shiba. Watching does not reset the timer.
 - The browser of an AI employee waits 15 minutes when a page needs a person, or when a person takes over.
 
 ### Limits
@@ -31,6 +31,7 @@ Only the signed-in owner of the thread can see or control this browser. The audi
 - The browser stays on the site it opened first, such as `example.com` with all its hosts. It can also load common file hosts and open the sign-in pages of Google and Microsoft. Other sites are blocked.
 - A site that signs in through another company, such as Okta, might not work.
 - The panel hides query parameters and fragments in the address.
+- Shiba closes pop-up messages of a page for you, and answers **Cancel** to a question.
 
 ## Help an AI employee
 
@@ -43,13 +44,19 @@ An AI employee has its own browser. When a page asks for a sign-in or a human ch
 
 You have 15 minutes. After that, ask the employee to open the page again.
 
-Some sites ask only for the username first. Shiba knows such a page when the site marks the field as a username, or when the title or address says "sign in" or "log in". If you get no link, open the employee's browser yourself and select **Take over**.
+Shiba looks for a password, a code, a human check, or a request to approve the sign-in on your phone. Some sites ask only for the username first. Shiba knows such a page when the site marks the field as a username, or when the title or address says "sign in" or "log in". If you get no link, open the employee's browser yourself and select **Take over**.
+
+If the browser is already closed when you open the link, the panel says so. Ask the employee to open the site again.
+
+### Remove a saved sign-in
+
+When you revoke a saved sign-in, it counts for the whole site, such as `example.com` with all its addresses. A browser that is still open cannot save the sign-in again. Shiba saves no new sign-in for that site until you add one of its addresses again under **Browser profiles** in the tool policy of the employee. This does not sign you out on the website itself.
 
 When you sign in through Google or Microsoft, Shiba saves only the sign-in of the site itself. It does not keep your Google or Microsoft session.
 
 In a team workspace, only people who manage the employee can see or control its browser.
 
-An employee has one browser. While one conversation uses it, another conversation gets a message that the browser is in use. It is free after three minutes with no action, or when you select **Stop**.
+An employee has one browser. While one conversation uses it, another conversation gets a message that the browser is in use. It is free after three minutes with no action, or when you select **Stop**. When a page needs a person, or when you take over, it stays in use for up to 15 minutes.
 
 ## Use a saved login
 

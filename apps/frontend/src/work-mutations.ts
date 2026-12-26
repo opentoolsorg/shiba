@@ -58,6 +58,17 @@ function optimisticMoveRank(tasks: readonly TeamWorkItem[], id: string, patch: W
   return orderValue(after!) + (orderValue(before!) - orderValue(after!)) / 2;
 }
 
+/** Whether a read has everything that the saved row has. A live event raises `updatedAt` but not `version`, because it carries no details such as the activity. */
+export const readHas = (read: TeamWorkItem, saved: TeamWorkItem) =>
+  saved.version === undefined ? read.updatedAt >= saved.updatedAt : (read.version ?? 0) >= saved.version;
+
+/** The details of the saved row, with the board fields of a live event that is newer. */
+export function withSavedDetails(shown: TeamWorkItem, saved: TeamWorkItem): TeamWorkItem {
+  if (shown.updatedAt <= saved.updatedAt) return { ...shown, ...saved };
+  const { version, objective, waitingOn, context, doneWhen, activity } = saved;
+  return { ...shown, version, objective, waitingOn, context, doneWhen, activity };
+}
+
 const base = (workspaceId: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/work`;
 const send = async (workspaceId: string, path: string, method: string, body: unknown) => {
   const { task } = await teamWorkspaceRequest<{ task: TeamWorkItem }>(
@@ -115,13 +126,16 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
     [],
   );
 
-  // Drop confirmed optimistic rows once polling has caught up with them.
+  // Drop confirmed optimistic rows once a read has them, or once their task has left the list.
+  const listed = useRef(polled.tasks);
   useEffect(() => {
-    const caughtUp = Object.values(items).filter(
-      (o) =>
-        !inFlight.current.has(o.id) &&
-        polled.tasks.some((p) => p.id === o.id && p.updatedAt >= o.updatedAt),
-    );
+    const before = listed.current;
+    listed.current = polled.tasks;
+    const caughtUp = Object.values(items).filter((o) => {
+      if (inFlight.current.has(o.id)) return false;
+      const read = polled.tasks.find((p) => p.id === o.id);
+      return read ? readHas(read, o) : before.some((p) => p.id === o.id);
+    });
     if (caughtUp.length)
       setOptimistic((prev) => {
         const next = { ...prev.items };
@@ -133,7 +147,10 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
   const merged = useMemo(() => {
     if (polled.error) return [];
     const byId = new Map(polled.tasks.map((t) => [t.id, t]));
-    for (const o of Object.values(items)) byId.set(o.id, { ...byId.get(o.id), ...o });
+    for (const o of Object.values(items)) {
+      const shown = byId.get(o.id);
+      byId.set(o.id, shown && !inFlight.current.has(o.id) ? withSavedDetails(shown, o) : { ...shown, ...o });
+    }
     return [...byId.values()].filter((t) => !t.archived);
   }, [polled.tasks, polled.error, items]);
   const mergedRef = useRef(merged);

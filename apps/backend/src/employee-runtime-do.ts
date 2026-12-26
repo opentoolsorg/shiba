@@ -954,7 +954,7 @@ ${input.prompt}`, mode: "chat" };
             log.warn("employee_runtime_shared_apps_unavailable", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
             return undefined;
           });
-        return clampEmployeeRunToolContext({ ...context, allowed, conversationId: body.conversationId, ...(sharedApps ? { sharedApps } : {}) }, body.delegation);
+        return clampEmployeeRunToolContext({ ...context, allowed, conversationId: body.delegation?.rootConversation ? `delegated:${body.delegation.rootConversation}` : body.conversationId, ...(sharedApps ? { sharedApps } : {}) }, body.delegation);
       },
     );
     return { ...appTools, ...delegationTools };
@@ -1218,6 +1218,10 @@ ${input.prompt}`, mode: "chat" };
       });
     }
     const rootDelegationId = body.delegation?.rootDelegationId ?? id;
+    // The same conversation id can exist for two employees, so the hash names the root employee too.
+    const rootConversation = body.delegation
+      ? body.delegation.rootConversation
+      : (await sha256Hex(JSON.stringify([body.profile.orgId, body.profile.employeeId, body.conversationId, body.toolActorId ?? null]))).slice(0, 40);
     const lineage: EmployeeDelegationEnvelope = {
       delegationId: id,
       rootDelegationId,
@@ -1227,6 +1231,7 @@ ${input.prompt}`, mode: "chat" };
       permissionCeiling: ceiling,
       resourceCeiling,
       levelCeiling,
+      ...(rootConversation ? { rootConversation } : {}),
     };
     const childConversationId = `delegation:${(await sha256Hex([body.profile.orgId, body.conversationId, body.toolActorId ?? "no-actor", rootDelegationId, id, target.id].join("\0"))).slice(0, 40)}`;
     if (signal?.aborted || this.store.getExecution(executionId)?.status === "cancelled") {

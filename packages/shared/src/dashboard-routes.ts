@@ -5,6 +5,10 @@
 export const CANONICAL_DASHBOARD_VIEWS = ["home", "threads", "work", "custom-agents", "memory", "settings"] as const;
 export type CanonicalDashboardView = (typeof CANONICAL_DASHBOARD_VIEWS)[number];
 
+/** Memory pages that have an address of their own. */
+export const KNOWLEDGE_WIKI_PATH = "/knowledge/wiki/";
+export const KNOWLEDGE_BRAIN_PATH = "/knowledge/brain/";
+
 /** Legacy view ids preserved as tabs inside a canonical destination. */
 export const LEGACY_DASHBOARD_ROUTE_TARGETS = {
   operations: "/home/?tab=operations",

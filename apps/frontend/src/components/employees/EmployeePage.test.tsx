@@ -7,7 +7,7 @@ import { TeamSetupProvider } from "../NextSetupStep";
 import { ConfirmHost } from "../ui/ConfirmDialog";
 import { queueRuntimeMessage, runtimeDrafts } from "../../runtime-drafts";
 
-afterEach(() => { cleanup(); runtimeDrafts.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); runtimeDrafts.clear(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const teamWorkspace = `ws_${"c".repeat(24)}`;
 
@@ -47,9 +47,9 @@ describe("EmployeePage", () => {
     const nav = screen.getByRole("navigation", { name: "Ledger sections" });
     const links = within(nav).getAllByRole("link");
     // No finished work, so there is no Result tab.
-    expect(links.map((link) => link.textContent)).toEqual(["Chat", "Tasks", "Setup"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Chat", "Tasks", "Computer", "Setup"]);
     const base = `/custom-agents/?employee=${linked.id}`;
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([`${base}&section=chat`, `${base}&section=work`, `${base}&section=profile`]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`${base}&section=chat`, `${base}&section=work`, `${base}&section=browser`, `${base}&section=profile`]);
     expect(within(nav).getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: "Setup" }).getAttribute("aria-current")).toBeNull();
     fireEvent.click(within(nav).getByRole("link", { name: "Setup" }));
@@ -59,7 +59,7 @@ describe("EmployeePage", () => {
     expect(onSelectSection).not.toHaveBeenCalled();
   });
 
-  it.each([["profile", "Setup", "Instructions"], ["tools", "Setup", "Apps"], ["browser", "Setup", "Browser"], ["slack", "Setup", "Slack"], ["access", "Setup", "Who can use it"], ["goals", "Tasks", "Goals"]] as const)(
+  it.each([["profile", "Setup", "Instructions"], ["tools", "Setup", "Apps"], ["slack", "Setup", "Slack"], ["access", "Setup", "Who can use it"], ["goals", "Tasks", "Goals"]] as const)(
     "opens the right place for an address with section=%s",
     async (section, tab, row) => {
       vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Unavailable" }, { status: 503 })));
@@ -69,6 +69,40 @@ describe("EmployeePage", () => {
       await act(async () => { await Promise.resolve(); });
     },
   );
+
+  it("shows the browser, the running desktop and the saved files in Computer, and leads to every computer", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("EventSource", undefined);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/browser")) return Response.json({ state: "live", url: "https://a.example/", image: "iVBORw0KGgo=", width: 1000, height: 700 });
+      if (url.includes("/screen")) return Response.json({ ok: true, control: "agent", screenshotBase64: "iVBORw0KGgo=" });
+      if (url.endsWith("/files")) return Response.json({ files: [{ path: "march.csv", bytes: 12 }], updatedAt: 1 });
+      return Response.json({ level: "chat", toolScopes: [], grants: [] });
+    }));
+    const run = { runId: "run-9", customAgentId: linked.id, task: "Fill the form", status: "running", computer: true, updatedAt: 1 };
+    const onOpenComputers = vi.fn();
+    const props = { employee: linked, section: "browser", runs: [{ ...run, runId: "other", customAgentId: "other" }, run] as never, runsSessionId: "s1", onOpenComputers } as const;
+    const personal = render(<Page {...props} />);
+    expect(screen.getByRole("link", { name: "Computer" }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByRole("img", { name: "Browser viewport" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "march.csv" })).toBeTruthy();
+    expect(calls.filter((url) => url.includes("/screen"))[0]).toBe("/api/runs/run-9/screen?session=s1");
+    fireEvent.click(screen.getByRole("button", { name: "See all computers" }));
+    expect(onOpenComputers).toHaveBeenCalledOnce();
+    personal.unmount();
+    calls.length = 0;
+    // A team member without manage access does not see the browser, and team files end with their run.
+    const team = render(<Page {...props} workspaceId={teamWorkspace} />);
+    expect(await screen.findByText(/Only people who manage this employee/)).toBeTruthy();
+    expect(calls.some((url) => /\/(browser|files|screen)/.test(url))).toBe(false);
+    team.unmount();
+    render(<Page {...props} employee={{ ...linked, archivedAt: 1 }} />);
+    expect(screen.queryByRole("link", { name: "Computer" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Setup" }).getAttribute("aria-current")).toBe("page");
+    await act(async () => { await Promise.resolve(); });
+  });
 
   it("names the tool authority only in the personal workspace", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "manage", grants: [], toolScopes: [] })));
@@ -80,7 +114,7 @@ describe("EmployeePage", () => {
     expect(screen.queryByText("Tool authority")).toBeNull();
   });
 
-  it("shows the panel instead of the chat on a phone, beside it from a button on a narrow computer, and always on a wide one", async () => {
+  it("shows the panel instead of the chat on a phone, beside it from a button on a narrow computer, and open on a wide one until the person hides it", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ toolScopes: [], grants: [] })));
     const onSelectSection = vi.fn();
     const shown = () => ["Chat", "Tasks", "Setup"].filter((name) => screen.queryByRole("region", { name }));
@@ -100,11 +134,22 @@ describe("EmployeePage", () => {
     expect(onSelectSection).toHaveBeenLastCalledWith("chat");
     narrow.unmount();
     pageWidth(1000);
-    render(<Page employee={linked} />);
+    const wide = render(<Page employee={linked} onSelectSection={onSelectSection} />);
     expect(shown()).toEqual(["Chat", "Tasks"]);
-    expect(screen.queryByRole("button", { name: /details$/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Chat" })).toBeNull();
     expect(screen.getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Hide details", expanded: true }));
+    expect(shown()).toEqual(["Chat"]);
+    wide.unmount();
+    // The choice stays after a reload. A link to a section still opens the panel.
+    const again = render(<Page employee={linked} onSelectSection={onSelectSection} />);
+    expect(shown()).toEqual(["Chat"]);
+    again.rerender(<Page employee={linked} section="profile" onSelectSection={onSelectSection} />);
+    expect(shown()).toEqual(["Chat", "Setup"]);
+    again.rerender(<Page employee={linked} onSelectSection={onSelectSection} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show details", expanded: false }));
+    expect(shown()).toEqual(["Chat", "Tasks"]);
+    expect(localStorage.getItem("shiba:employee-panel-hidden")).toBe("false");
   });
 
   it("shows the last real result first, and no Result tab for work without one", () => {

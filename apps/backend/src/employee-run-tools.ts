@@ -8,7 +8,7 @@ import { z } from "zod";
 import type { TokenRecord } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
-import { registerAllMcpTools } from "./mcp-tool-registration.js";
+import { registerEmployeeTools } from "./mcp-tool-registration.js";
 import { createToolRegistry, hashToolArgs } from "./mcp-gateway.js";
 import { capabilityId, selectEmployeeCapabilities } from "./employee-tool-policy.js";
 import { effectiveEmployeeToolLevel, listEmployeeToolLevels, type EmployeeToolLevel } from "./employee-tool-levels.js";
@@ -170,7 +170,7 @@ async function resolveNativeRunToolContext(
   if (!policy || policy.role !== membership.role) return appExecutionContextId && expectedActorId ? empty : null;
 
   const registry = createToolRegistry(env);
-  registerAllMcpTools(registry, env);
+  registerEmployeeTools(registry, env);
   const allowedScopes = new Set(toolScopes);
   const scopes = registry.tools().filter((registered) => allowedScopes.has(capabilityId(registered.name))).map((registered) => registered.scope);
   const principal: TokenRecord = {
@@ -392,7 +392,7 @@ export function employeeToolCatalogSources(
   let builtinEntries: Promise<ToolCatalogEntry[]> | undefined;
   const builtin = () => builtinEntries ??= (async () => {
     const registry = createToolRegistry(env);
-    registerAllMcpTools(registry, env);
+    registerEmployeeTools(registry, env);
     const projected = await projectRegisteredTools(registry.tools(), context.principal, new Set(builtinNames.map(capabilityId)));
     return builtinNames.map((name): ToolCatalogEntry => {
       const entry = projected.find((item) => item.name === name);

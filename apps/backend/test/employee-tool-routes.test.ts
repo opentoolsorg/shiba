@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { validateEmployeeBundle } from "@shiba/shared";
+import { EMPLOYEE_TOOL_NAMES, validateEmployeeBundle } from "@shiba/shared";
 
 const authState = vi.hoisted(() => ({ dashboard: false, account: '["better-auth","owner-a"]' }));
 const tokenState = vi.hoisted(() => ({ principal: "agent-a", orgId: "self-hosted", scopes: ["runs:read", "sandbox:exec"] as string[] }));
@@ -54,7 +54,7 @@ import { createCustomAgent, getCustomAgentById } from "../src/custom-agents-stor
 import { importEmployeeBundle, previewEmployeeBundle } from "../src/employee-bundles-store.js";
 import { setEmployeeToolLevel, type EmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { DEFAULT_APP_ACTION_RULES, heldActionKind, importantActionKinds, isRepeatableAppRead } from "../src/app-action-rules.js";
-import { dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/employee-tool-routes.js";
+import { EMPLOYEE_TOOL_ACTIONS, dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { createEmployeeRunTools, resolveAppToolsEmployeeContext, resolveEmployeeRunToolContext } from "../src/employee-run-tools.js";
 import { createCustomApi } from "../src/custom-api-store.js";
 import {
@@ -66,7 +66,7 @@ import {
   pruneCapabilityInvocations,
 } from "../src/capability-invocations.js";
 import { hashToolArgs, createToolRegistry } from "../src/mcp-gateway.js";
-import { registerAllMcpTools } from "../src/mcp-tool-registration.js";
+import { registerAllMcpTools, registerEmployeeTools } from "../src/mcp-tool-registration.js";
 import { isOrgApiPath } from "../src/public-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
@@ -1310,6 +1310,89 @@ describe("employee tool local workflow", () => {
       expect((await setLevel(employeeId, "mcp:shiba:browser_open", "off"))?.status).toBe(200);
       authState.dashboard = false;
       expect((await open("https://example.com/d"))?.status).toBe(403);
+    });
+
+    it("registers every tool that the dashboard offers, with the scope of its action", () => {
+      const registry = createToolRegistry(env());
+      registerEmployeeTools(registry, env());
+      const scopes = new Map(registry.tools().map((tool) => [tool.name, tool.scope]));
+      for (const name of EMPLOYEE_TOOL_NAMES) expect(scopes.get(name), name).toBe(EMPLOYEE_TOOL_ACTIONS[name].requiredScope);
+    });
+
+    describe("browser actions that need approval", () => {
+      const submit = { selector: "button[type=submit]" };
+      let commands: Array<Record<string, unknown>>;
+      let employeeId: string;
+      const invoke = async (tool: string, args: Record<string, unknown>) => {
+        authState.dashboard = false;
+        const response = await handleEmployeeTools(callRequest(employeeId, tool, args), env_);
+        return { status: response!.status, body: await response!.json() as { approvalId?: string; result?: { structuredContent: Record<string, unknown> } } };
+      };
+      const approve = async (tool: string, args: Record<string, unknown>) => {
+        const pending = await invoke(tool, args);
+        expect(pending.status).toBe(202);
+        authState.dashboard = true;
+        expect((await decide(employeeId, pending.body.approvalId!))?.status).toBe(200);
+        return invoke(tool, args);
+      };
+      beforeEach(async () => {
+        employeeId = await scout();
+        tokenState.scopes = ["api:read", "api:write", "sandbox:exec"];
+        const names = ["browser_click", "browser_type", "browser_snapshot", "browser_run_steps", "browser_close"];
+        const saved = await handleEmployeeTools(policyRequest(employeeId, Object.fromEntries(names.map((name) => [`mcp:shiba:${name}`, [employeeId]])), 2), env_);
+        expect(saved?.status, await saved?.clone().text()).toBe(200);
+        commands = [];
+        Object.assign(env_, { BrowserSession: { idFromName: (name: string) => name, get: () => ({ fetch: async (input: RequestInfo, init?: RequestInit) => {
+          commands.push(await new Request(input, init).json());
+          return Response.json({ clicked: true, closed: true, results: [], snapshot: { title: "Done", elements: [] } });
+        } }) } });
+      });
+
+      it("clicks a submit button once after its approval, and on Auto", async () => {
+        const done = await approve("browser_click", submit);
+        expect(done.body.result?.structuredContent).toMatchObject({ ok: true, clicked: true });
+        expect(commands).toEqual([{ kind: "click", ...submit, approved: true, owner: "direct-call" }]);
+        // The approval is used, so the same call asks for no second click.
+        expect((await invoke("browser_click", submit)).body.result?.structuredContent).toBeUndefined();
+        expect(commands).toHaveLength(1);
+        authState.dashboard = true;
+        expect((await setLevel(employeeId, "mcp:shiba:browser_click", "auto"))?.status).toBe(200);
+        expect((await invoke("browser_click", { selector: "input[type=submit]" })).body.result?.structuredContent).toMatchObject({ ok: true });
+        expect(commands).toHaveLength(2);
+      });
+
+      it("refuses the same click where no employee policy allowed it", async () => {
+        const registry = createToolRegistry(env_);
+        registerEmployeeTools(registry, env_);
+        const principal = { principal: "agent-a", orgId: "self-hosted", kind: "agent" as const, scopes: ["sandbox:exec" as const], created: 1, revoked: false };
+        const steps = [{ kind: "key", key: "Enter" }];
+        for (const employeeContext of [undefined, { orgId: "self-hosted", employeeId }, { orgId: "team:other", employeeId, approved: true as const }]) {
+          for (const [tool, args] of [["browser_click", submit], ["browser_run_steps", { steps }]] as const) {
+            const refused = await registry.invoke(tool, args, principal, employeeContext ? { employeeContext } : {});
+            expect(refused.structuredContent).toMatchObject({ ok: false, message: expect.stringContaining("requires human approval") });
+          }
+        }
+        expect(commands).toEqual([]);
+      });
+
+      it("types into a submit field after approval, but never into a password field", async () => {
+        expect((await approve("browser_type", { selector: "#submit-note", text: "hello" })).body.result?.structuredContent).toMatchObject({ ok: true });
+        expect(commands).toMatchObject([{ kind: "type", selector: "#submit-note", approved: true }]);
+        const password = { selector: "input[type=password]", text: "hunter2" };
+        const refusal = { ok: false, message: expect.stringContaining("direct human takeover") };
+        expect((await approve("browser_type", password)).body.result?.structuredContent).toMatchObject(refusal);
+        authState.dashboard = true;
+        expect((await setLevel(employeeId, "mcp:shiba:browser_type", "auto"))?.status).toBe(200);
+        expect((await invoke("browser_type", { ...password, text: "other" })).body.result?.structuredContent).toMatchObject(refusal);
+        expect(commands).toHaveLength(1);
+      });
+
+      it("reads a snapshot at once, and asks before it runs steps or closes the browser", async () => {
+        expect((await invoke("browser_snapshot", {})).body.result?.structuredContent).toMatchObject({ ok: true, snapshot: { title: "Done" } });
+        expect((await approve("browser_run_steps", { steps: [{ kind: "click", ref: "r1.e2" }] })).body.result?.structuredContent).toMatchObject({ ok: true });
+        expect((await approve("browser_close", {})).body.result?.structuredContent).toEqual({ ok: true, closed: true });
+        expect(commands.map((command) => command.kind)).toEqual(["snapshot", "steps", "close"]);
+      });
     });
 
     it("refuses Always approve for a tool that cannot run on Auto", async () => {

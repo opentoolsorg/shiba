@@ -22,7 +22,7 @@ export function libraryFileTypeFor(mime: string, name: string): LibraryFileType 
 }
 
 export const librarySourceSchema = z.object({
-  kind: z.enum(["knowledge-file", "run-attachment", "run-deliverable", "workspace-archive", "output-archive", "note", "page", "job"]),
+  kind: z.enum(["knowledge-file", "run-attachment", "run-deliverable", "workspace-archive", "output-archive", "note", "page", "job", "run-preview", "saved-file"]),
   label: z.string(),
   runId: z.string().optional(),
   sessionId: z.string().optional(),
@@ -47,6 +47,10 @@ export const libraryItemSchema = z.object({
   folderId: z.string().nullable().optional(),
   folderName: z.string().optional(),
   description: z.string(),
+  /** An employee or a tool made this file. A person did not upload it. */
+  generated: z.boolean().optional(),
+  /** What the person asked for, when a tool made this image or video. */
+  prompt: z.string().optional(),
   downloadPath: z.string().optional(),
   previewPath: z.string().optional(),
   /** What opens on its own page in the dashboard, in place of a download. */
@@ -77,6 +81,6 @@ export const libraryResponseSchema = z.object({
   deletedItems: z.array(libraryItemSchema),
   truncated: z.boolean(),
   incomplete: z.boolean(),
-  incompleteSources: z.array(z.enum(["files", "runs", "archives", "agents", "notes", "pages", "results"])).optional(),
+  incompleteSources: z.array(z.enum(["files", "runs", "archives", "agents", "notes", "pages", "results", "saved files"])).optional(),
 });
 export type LibraryResponse = z.infer<typeof libraryResponseSchema>;

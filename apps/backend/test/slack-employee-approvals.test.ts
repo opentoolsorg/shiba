@@ -221,14 +221,17 @@ describe("approval buttons in an employee's own Slack app", { timeout: 30_000 },
     expect(f.store.effects).toEqual([]);
   });
 
-  it("lets the next refund run after a person allows money actions for the future", async () => {
+  it("fences the consumed approval in the resumed Auto turn but lets a later refund run", async () => {
     const f = await fixture();
+    await setEmployeeToolLevel(f.env, { orgId: "self-hosted", employeeId: f.employee.id, capabilityId: CAPABILITY, level: "auto", setBy: OWNER, previousLevel: "ask" });
     const { always } = await f.review(await f.askRefund());
     const refund = (note: string) => ({ tool: { tool: "integrations.execute", args: { toolkitSlug: "shopify", toolSlug: "shopify.create_refund", arguments: { ...REFUND, note } } } });
-    f.plan.push(refund(REFUND.note), { say: "The refund is done." });
+    f.plan.push(refund(REFUND.note), refund(REFUND.note), { say: "The refund is done." });
     await f.click(always, "employee_action_always", "UOWNER");
     expect(f.clicks.at(-1)!.text).toContain("no longer asks for: Money");
     await vi.waitFor(() => expect(f.sent.some(({ body }) => body.text === "The refund is done.")).toBe(true), { timeout: 10_000 });
+    expect(f.store.effects).toEqual([REFUND]);
+    expect(f.prompts.at(-1)).toContain("This exact action already ran. Shiba did not send it again.");
     f.plan.push(refund("second"), { say: "The second refund is done." });
     await f.write("refund the other one");
     await vi.waitFor(() => expect(f.sent.some(({ body }) => body.text === "The second refund is done.")).toBe(true), { timeout: 10_000 });
@@ -240,6 +243,8 @@ describe("approval buttons in an employee's own Slack app", { timeout: 30_000 },
     const f = await fixture({ team: true });
     const who = (userId: string) => ({ orgId: `team:${f.workspace!.workspaceId}`, workspaceId: f.workspace!.workspaceId, userId, accountId: null });
     const kinds = (userId: string) => allowableAppKinds(f.env, who(userId), f.employee.id, "shopify.create_refund", REFUND);
+    expect(await kinds(OWNER)).toEqual([]); // Unset app level is Ask.
+    await setEmployeeToolLevel(f.env, { orgId: who(OWNER).orgId, employeeId: f.employee.id, capabilityId: CAPABILITY, level: "auto", setBy: OWNER, previousLevel: "ask" });
     expect(await kinds(OWNER)).toEqual(["money"]);
     expect(await kinds(MEMBER)).toEqual([]);
     await setEmployeeAccess(f.env, f.workspace!.workspaceId, f.employee.id, OWNER, { principalKind: "user", principalId: MEMBER, level: "manage" });

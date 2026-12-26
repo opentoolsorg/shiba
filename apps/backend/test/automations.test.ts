@@ -141,15 +141,16 @@ describe("schedule triggers", () => {
   });
 
   it.each([
-    ["connected app", { kind: "connected-app", connectionId: "crm", action: "write" }],
-    ["unsafe path", { kind: "artifact-workspace", expectedDeliverables: ["../private.md"] }],
-  ])("rejects unsupported or invalid workspace target (%s)", (_label, executionTarget) => {
+    ["connected app", { kind: "connected-app", connectionId: "crm", action: "write" }, "Connected-app"],
+    ["unsafe path", { kind: "artifact-workspace", expectedDeliverables: ["../private.md"] }, "safe relative"],
+    ["folder of the saved files", { kind: "artifact-workspace", expectedDeliverables: ["employee-files/report.md"] }, "cannot be in employee-files/"],
+  ])("rejects unsupported or invalid workspace target (%s)", (_label, executionTarget, message) => {
     expect(() => createAutomation({
       id: "invalid-workspace",
       prompt: "Draft files",
       executionTarget: executionTarget as never,
       triggers: [{ kind: "schedule", cron: "0 9 * * *" }],
-    })).toThrow();
+    })).toThrow(message);
   });
 
   it("rejects workspace schedules with repository or non-schedule triggers and invalid IANA zones", () => {

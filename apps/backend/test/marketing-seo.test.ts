@@ -27,7 +27,7 @@ describe.skipIf(!built)("marketing SEO (built dist)", () => {
 		expect(robots).toMatch(/Disallow: \/app\//);
 	});
 
-	it("custom sitemap lists every public HTML page with trailing-slash canonicals", () => {
+	it("custom sitemap lists public HTML pages except API operations, with trailing-slash canonicals", () => {
 		const sitemap = page("sitemap.xml");
 		const locs = [...sitemap.matchAll(/<loc>https:\/\/tryshiba\.dev([^<]*)<\/loc>/g)].flatMap((match) => match[1] ? [match[1]] : []);
 		// Redirects and private design previews are deliberately noindex; preview
@@ -37,12 +37,21 @@ describe.skipIf(!built)("marketing SEO (built dist)", () => {
 			const html = page(join(path.slice(1), "index.html"));
 			return !/<meta\b[^>]*name="robots"[^>]*content="[^"]*\bnoindex\b/i.test(html);
 		});
-		const missing = htmlPaths.filter((path) => !locs.includes(path));
+		// API operations stay public and indexable, but only the API home
+		// belongs in the discovery sitemap. Do not exempt other public pages.
+		const apiHome = "/reference/api/";
+		const isApiOperation = (path: string) => path.startsWith(apiHome) && path !== apiHome;
+		const missing = htmlPaths.filter((path) => !isApiOperation(path) && !locs.includes(path));
 		expect(missing).toEqual([]);
+		expect(htmlPaths).toContain("/reference/api/approvals/listApprovals/");
+		expect(locs).toContain(apiHome);
+		expect(locs.filter(isApiOperation)).toEqual([]);
+		expect(locs.filter((path) => !htmlPaths.includes(path))).toEqual([]);
 		expect(locs.some((path) => path.startsWith("/preview-surfaces/"))).toBe(false);
 		for (const loc of locs) {
 			expect(loc).toBeDefined();
 			if (loc && loc !== "/") expect(loc.endsWith("/")).toBe(true);
+			expect(page(join(loc.slice(1), "index.html"))).toContain(`rel="canonical" href="https://tryshiba.dev${loc}"`);
 		}
 	});
 

@@ -22,6 +22,8 @@ export const employeeDelegationEnvelopeSchema = z.object({
   permissionCeiling: capabilityListSchema,
   resourceCeiling: z.record(z.string(), z.array(z.string().trim().min(1).max(300)).max(200)).optional(),
   levelCeiling: z.record(z.string(), z.enum(["auto", "ask", "off"])).optional(),
+  /** Hash of the conversation that started the tree. Each delegation has a new conversation, so the browser of a child belongs to this one. */
+  rootConversation: z.string().regex(/^[a-f0-9]{40}$/).optional(),
 }).strict();
 export type EmployeeDelegationEnvelope = z.infer<typeof employeeDelegationEnvelopeSchema>;
 

@@ -114,7 +114,7 @@ describe("employee tool policy and dispatch", () => {
     expect(result.allowed).toBe(true);
     expect(invoke).toHaveBeenCalledOnce();
     expect(invoke).toHaveBeenCalledWith("gmail_search", args, principal, {
-      employeeContext: { orgId: "workspace-1", employeeId: "employee-1", conversationId: "chat-1" },
+      employeeContext: { orgId: "workspace-1", approved: true, employeeId: "employee-1", conversationId: "chat-1" },
     });
   });
 

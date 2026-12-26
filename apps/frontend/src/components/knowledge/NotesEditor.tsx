@@ -37,7 +37,7 @@ async function readNoteBody(id: string, workspaceId: string | null) {
 
 class NoteVersionConflict extends Error {}
 
-export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memoryAvailable = true, onNavigate }: { workspaceId?: string | null; workspaceRole?: "owner" | "admin" | "member"; actorId?: string; /** False where the memory page does not open: a team whose deployment has the Company brain off. */ memoryAvailable?: boolean; onNavigate?: (view: AppNavView) => void }): JSX.Element {
+export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memoryAvailable = true, onNavigate, libraryVisit = 0 }: { workspaceId?: string | null; workspaceRole?: "owner" | "admin" | "member"; actorId?: string; /** False where the memory page does not open: a team whose deployment has the Company brain off. */ memoryAvailable?: boolean; onNavigate?: (view: AppNavView) => void; libraryVisit?: number }): JSX.Element {
   const [fromLibrary] = useState(() => takeLibraryTarget("notes"));
   const wantedNote = useRef(fromLibrary?.id);
   const [scope, setScope] = useState<KnowledgeScope>(fromLibrary?.scope ?? "personal");
@@ -129,13 +129,14 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
     if (wanted) {
       wantedNote.current = undefined;
       setActiveId(wanted.id); setTitle(wanted.title); activeVersionRef.current = wanted.version;
-      return;
+      return loaded;
     }
     const selected = loaded.find((note) => note.id === activeIdRef.current);
     if (selected && !dirty.current && !pendingIdsRef.current.has(selected.id) && selected.version > activeVersionRef.current) {
       activeVersionRef.current = selected.version;
       setTitle(selected.title); setBodyRevision((value) => value + 1);
     }
+    return loaded;
   }, [scope, workspaceId, context, setTitle]);
 
   useEffect(() => { setLoading(true); void loadNotes().catch((err: unknown) => setError(err instanceof Error ? err.message : "Notes failed to load.")).finally(() => setLoading(false)); }, [loadNotes]);
@@ -410,6 +411,38 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
     if (dirty.current && !await saveDraft()) return;
     selectNote(note);
   }
+
+  // Palette navigation can arrive while this editor is already mounted.
+  // Treat it like an ordinary note switch, not a remount (which would discard
+  // an unresolved version-conflict draft).
+  const librarySequence = useRef(0);
+  const openLibraryNote = useEffectEvent(async () => {
+    const target = takeLibraryTarget("notes");
+    if (!target) return;
+    const sequence = ++librarySequence.current;
+    const currentId = activeIdRef.current;
+    const stillCurrent = () => librarySequence.current === sequence && contextRef.current === context && activeIdRef.current === currentId;
+    const targetScope = target.scope ?? scope;
+    if (targetScope === scope && target.id === currentId) return;
+    if (targetScope !== scope) {
+      if ((dirty.current || saving.current) && !await saveDraft()) return;
+      if (!stillCurrent()) return;
+      wantedNote.current = target.id;
+      setShowArchived(false);
+      setScope(targetScope);
+      return;
+    }
+    const note = notesRef.current.find((row) => row.id === target.id) ?? (await loadNotes().catch((err: unknown) => {
+      if (stillCurrent()) setError(err instanceof Error ? err.message : "Notes failed to load.");
+      return undefined;
+    }))?.find((row) => row.id === target.id);
+    if (!stillCurrent() || !note) return;
+    if ((dirty.current || saving.current) && !await saveDraft()) return;
+    if (!stillCurrent()) return;
+    setShowArchived(false);
+    selectNote(note);
+  });
+  useEffect(() => { void openLibraryNote(); }, [libraryVisit]);
 
   async function newNote() {
     if (creating || (dirty.current && !await saveDraft())) return;

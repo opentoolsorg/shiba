@@ -1,4 +1,4 @@
-import { importantActionReasonSchema, isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type AppActionRule, type ImportantActionReason, type IntegrationProviderConnection } from "@shiba/shared";
+import { importantActionReasonSchema, isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type AppActionRule, type EmployeeToolName, type ImportantActionReason, type IntegrationProviderConnection } from "@shiba/shared";
 import { DEFAULT_APP_ACTION_RULES, appRuleCapabilityId, appRuleKind, heldActionKind, importantActionKinds, isRepeatableAppRead, resolveAppActionRules } from "./app-action-rules.js";
 import { OUTCOME_UNKNOWN, integrationToolInput, registerIntegrationTools } from "./mcp-integration-tools.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
@@ -27,7 +27,7 @@ import {
   findUnsettledInvocation,
   getCapabilityInvocationByIdempotencyKey,
 } from "./capability-invocations.js";
-import { registerAllMcpTools } from "./mcp-tool-registration.js";
+import { registerEmployeeTools } from "./mcp-tool-registration.js";
 import { explainEmployeeExternalMcpGaps, isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
 import { getExternalMcpServer } from "./external-mcp.js";
 import { isBrowserProfileTool } from "./tools/browser-profiles.js";
@@ -184,7 +184,7 @@ export const EMPLOYEE_TOOL_ACTIONS = {
   browser_type: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_run_steps: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_close: { risk: "external_write", requiredScope: "api:write", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
-} as const;
+} as const satisfies Record<EmployeeToolName, unknown>;
 
 function jsonError(error: string, status: number): Response {
   return Response.json({ ok: false, error }, { status, headers: { "cache-control": "no-store" } });
@@ -429,7 +429,7 @@ async function configurePolicy(request: Request, env: Env, employeeId: string): 
     !resources.every((resource) => typeof resource === "string" && resource.trim() && resource.length <= 200),
   )) return jsonError("unsupported_or_invalid_capability_grants", 400);
   const catalog = createToolRegistry(env);
-  registerAllMcpTools(catalog, env);
+  registerEmployeeTools(catalog, env);
   const externalChoices = await listEmployeeExternalMcpChoices(env, auth.orgId, configurer);
   const externalResourceArguments = body.externalResourceArguments ?? {};
   if (typeof externalResourceArguments !== "object" || externalResourceArguments === null || Array.isArray(externalResourceArguments)) return jsonError("invalid_external_resource_arguments", 400);
@@ -683,7 +683,7 @@ export async function dispatchEmployeeToolForPrincipal(
   });
   if (!policyState) return jsonError("employee_membership_or_grants_missing", 403);
   const registry = createToolRegistry(env);
-  registerAllMcpTools(registry, env);
+  registerEmployeeTools(registry, env);
   const registeredTools = registry.tools();
   const targetTool = registeredTools.find((tool) => tool.name === toolName);
   if (!targetTool || targetTool.scope !== action.requiredScope) return jsonError("unsupported_employee_tool_action", 400);
@@ -835,9 +835,13 @@ export async function dispatchEmployeeToolForPrincipal(
     if (level === "ask" && saved && saved.status !== "approved") return Response.json({ ok: true, status: saved.status, approvalId: saved.approvalId,
       ...(saved.accountId ? { approvalSurface: "employee_tool_policy" } : {}) }, { status: 202, headers: { "cache-control": "no-store" } });
     const consumed = saved?.consumedAt !== undefined || saved?.consumedInvocationId !== undefined;
-    // A consumed Ask read keeps its receipt fence after the level changes to Auto,
-    // but only for the same read identity; a new readRequestId is a new read.
-    if (saved?.status === "approved" && (level === "ask" || (consumed ? Boolean(readRequestId) : Date.now() < saved.expiresAt))) {
+    // A consumed Ask action remains fenced after Auto is enabled. A read is
+    // tied to its readRequestId; a personal app write is tied to the trusted
+    // runtime turn. The approval lookup above uses the exact execution context,
+    // so a different turn can still make a deliberately new request.
+    const sameTurnWrite = Boolean(constraint?.turnId && executionContextId === constraint.turnId) &&
+      toolName === "integrations.execute" && !isRepeatableAppRead(String(args.toolkitSlug), String(args.toolSlug));
+    if (saved?.status === "approved" && (level === "ask" || (consumed ? Boolean(readRequestId) || sameTurnWrite : Date.now() < saved.expiresAt))) {
       if (!await nativeApprovalDecisionCurrent(env, saved)) return jsonError("employee_approval_authority_changed", 403);
       const idempotencyKey = `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${saved.approvalId}`;
       if (Date.now() >= saved.expiresAt || (consumed && level === "auto")) {
@@ -854,7 +858,7 @@ export async function dispatchEmployeeToolForPrincipal(
         // Expired or consumed approvals with receipts can only return the frozen receipt.
         // Never re-enter dispatch: a receipt may describe a write whose outcome
         // is unknown, or a Shiba approval that is still being processed.
-        return Response.json({ ok: true, result: employeeReceiptReplay(receipt) }, { headers: { "cache-control": "no-store" } });
+        return Response.json({ ok: true, result: sameTurnWrite ? repeatedAppActionResult(receipt) : employeeReceiptReplay(receipt) }, { headers: { "cache-control": "no-store" } });
       }
       nativeApprovalRecord = saved;
       approval = asEmployeeActionApproval(saved);
