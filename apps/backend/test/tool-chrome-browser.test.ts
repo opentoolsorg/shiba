@@ -59,6 +59,30 @@ describe("chrome_browser wait", () => {
     expect((await send<Pending>({ kind: "chrome-poll", ...base })).commands).toHaveLength(1);
   });
 
+  it.each([[2, 0], [3, 1]])("after %i failed cancel requests, leaves %i actions in the queue", async (failures, left) => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { env, send, namespace } = chromeSession();
+    const get = namespace.get;
+    let failed = 0;
+    vi.spyOn(namespace, "get").mockImplementation(() => ({
+      fetch: async (url: string, init: RequestInit) => {
+        if (String(init.body).includes("chrome-cancel") && failed < failures) { failed += 1; throw new Error("connection lost"); }
+        return get().fetch(url, init);
+      },
+    }));
+    const chat = new AbortController();
+    const stopped = expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "read" }, { signal: chat.signal }))
+      .rejects.toMatchObject({ code: "cancelled" });
+    await vi.advanceTimersByTimeAsync(20);
+    chat.abort();
+    await vi.advanceTimersByTimeAsync(500);
+    await stopped;
+    expect((await send<Pending>({ kind: "chrome-poll", ...base })).commands).toHaveLength(left);
+    expect(warn.mock.calls.flat().join(" ").includes("chrome_browser.cancel_failed")).toBe(left === 1);
+    warn.mockRestore();
+  });
+
   it("keeps a finished result when the cancel comes late", async () => {
     const { send } = chromeSession();
     const { commandId } = await send<{ commandId: string }>({ kind: "chrome-enqueue", ...base, input: { action: "read" } });

@@ -7,9 +7,10 @@ import {
   type ChromeBrowserResult,
   type ChromeBrowserCommandStatus,
 } from "@shiba/shared";
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 import { RunFailure, runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import type { Env } from "../env.js";
+import { log } from "../obs/log.js";
 import { browserCommand, chromeBrowserKey } from "./browser-sessions.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
 
@@ -78,7 +79,11 @@ export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* 
         ok: false, action: input.action, approval: "required", error: "Waiting for the person to approve or connect the Chrome browser extension.",
       }),
     }))).pipe(Effect.onInterrupt(() =>
-      tryRunPromise(() => browserCommand(env, key, { kind: "chrome-cancel", ...base, commandId })).pipe(Effect.ignore)));
+      tryRunPromise(() => browserCommand(env, key, { kind: "chrome-cancel", ...base, commandId })).pipe(
+        // A lost cancel would leave the action in the queue, and Chrome could do it after the stop.
+        Effect.retry({ times: 2, schedule: Schedule.spaced("250 millis") }),
+        Effect.catch((error) => Effect.sync(() => log.warn("chrome_browser.cancel_failed", { commandId, error }))),
+      )));
   }));
 });
 
