@@ -5,13 +5,14 @@ import { PROOF, proofProblems, proofReady } from '../../data/proof';
 const problems = proofProblems(PROOF);
 if (problems.length) throw new Error(`src/data/proof.ts is not valid: ${problems.join('; ')}`);
 const { run, quotes } = PROOF;
+const lead = run && quotes.length ? 'A real run with its receipt, and what people said after using it.' : run ? 'A real run, with its receipt.' : 'What people said after using it.';
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 ---
 
 {proofReady(PROOF) && (
 	<section id="proof" class="tight" aria-labelledby="proof-title">
 		<div class="wrap">
-			<div class="top"><h2 id="proof-title">Seen working.</h2><p class="lead">A real run with its receipt, and what people said after using it.</p></div>
+			<div class="top"><h2 id="proof-title">Seen working.</h2><p class="lead">{lead}</p></div>
 			{run && (
 				<div class="run">
 					<video src={run.video.src} poster={run.video.poster} controls preload="none" playsinline aria-label={run.title}></video>
