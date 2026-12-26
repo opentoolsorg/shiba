@@ -188,6 +188,7 @@ How to use this file:
 - In Chat, Shiba asks before each browser click that submits a form, also when the selector does not say so. This covers your own Chrome too; update the extension to get it.
 - When you delete the saved sign-in of an AI employee, an open browser can no longer save it again under another address of the same site.
 - A used refresh token of a paired phone revokes the phone until that token expires. Before, this stopped after about a day. A stream ticket stops when its phone is revoked.
+- **Settings → Admin** now shows the paired phones and connected apps of every person, and the person who runs Shiba can revoke each one. Use it when a person leaves.
 - API keys (`shk_`) no longer work at `/mcp`, as the documentation says. Use an agent token (`shb_`) or a connected app there.
 - Webhooks do not follow redirects. If your receiver redirects, save its final address.
 - The sandbox debug routes no longer start a container. The installer ignores a Cloudflare sign-in error that does not belong to the current sign-in. The Cursor sign-in exchange stays closed to a sandbox for each spelling of its path.

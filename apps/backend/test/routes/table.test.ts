@@ -95,6 +95,8 @@ const PATHS = [
   "/api/governanceX",
   "/api/admin/workspace-facts",
   "/api/admin/workspace-facts/fact_1",
+  "/api/admin/people-access",
+  "/api/admin/people-access/devices/dev_1",
   "/api/email/delivery-status",
   "/api/first-run-seed",
   "/api/employee-bundles",
@@ -980,6 +982,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "workspaceFactsResponse",
+      "apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "peopleAccessResponse",
       "apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],

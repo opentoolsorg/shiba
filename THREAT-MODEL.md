@@ -158,6 +158,7 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
   - I28 A token acts only with its own scopes. Enforced: `apps/backend/src/agent-tokens.ts` `requireScope`.
   - I29 An OAuth token stops working when its grant is revoked. Enforced: `apps/backend/src/mcp-routes.ts` `handleMcp`, `activeMcpGrantForClient`.
   - I30 A refresh token of a device works once. Its second use revokes the device. Enforced: `apps/backend/src/device-auth.ts` `refreshDeviceToken`.
+  - I45 Only a deployment operator can list and revoke the paired devices and connected apps of other people. A revoked one stops at its next request. Enforced: `apps/backend/src/people-access-routes.ts` `handlePeopleAccess`.
 - sinks: runs, mail, notes, memory, token management
 
 ### S9 Employee tools and connected apps

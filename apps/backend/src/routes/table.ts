@@ -458,6 +458,15 @@ export const ROUTES: readonly RouteEntry[] = [
     "Deployment operator only; the handler checks it.",
   ),
   route(
+    "peopleAccessResponse",
+    "authenticated",
+    "*",
+    "^/api/admin/people-access(?:/|$)",
+    "session",
+    handlers.peopleAccessResponse,
+    "Deployment operator only; the handler checks it.",
+  ),
+  route(
     "share-late",
     "authenticated",
     "*",

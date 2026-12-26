@@ -328,6 +328,10 @@ export const handlers = {
     const { request, env } = context;
     return (await import("../workspace-facts-routes.js")).handleWorkspaceFacts(request, env);
   },
+  async peopleAccessResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../people-access-routes.js")).handlePeopleAccess(request, env);
+  },
   async shareResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     const shareResponse = await handleShare(request, env);

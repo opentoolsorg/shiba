@@ -51,6 +51,7 @@ workspaceResponse | authenticated | * | ^/api/workspaces(?:/|$) | session |
 workspaceBehaviourResponse | authenticated | * | ^/api/workspace-behaviour(?:/|$) | session |
 governanceResponse | authenticated | * | ^/api/governance | session |
 workspaceFactsResponse | authenticated | * | ^/api/admin/workspace-facts(?:/|$) | session | Deployment operator only; the handler checks it.
+peopleAccessResponse | authenticated | * | ^/api/admin/people-access(?:/|$) | session | Deployment operator only; the handler checks it.
 share-late | authenticated | * | ^/api/share$ | session | Second legacy share invocation after ingress policies.
 emailDeliveryResponse | authenticated | * | ^/api/email/delivery-status$ | session |
 seedResponse | authenticated | * | ^/api/first-run-seed$ | session |
