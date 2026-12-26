@@ -1184,6 +1184,15 @@ export class BrowserSession extends DurableObject<Env> {
             },
             409,
           );
+        const id = command.commandId ?? crypto.randomUUID().replaceAll("-", "");
+        if (!/^[a-f0-9]{32}$/.test(id)) throw new BrowserCommandError("Invalid Chrome browser command id.");
+        // An accidental retry of a known id must not enqueue the same action a second time.
+        const existing = relay.commands.find((item) => item.id === id);
+        if (existing) {
+          if (relay.actor !== command.actor || JSON.stringify(existing.input) !== JSON.stringify(command.input))
+            throw new BrowserCommandError("Chrome browser command id already used for another action.");
+          return json({ commandId: id, state: "queued" });
+        }
         if (
           relay.commands.filter((item) => item.status === "pending" || item.status === "claimed")
             .length >= 8
@@ -1191,7 +1200,6 @@ export class BrowserSession extends DurableObject<Env> {
           throw new BrowserCommandError("Too many Chrome browser actions are waiting.");
         }
         const now = Date.now();
-        const id = crypto.randomUUID().replaceAll("-", "");
         const item: ChromeCommandState = {
           id,
           input: command.input,
