@@ -54,7 +54,7 @@ if (!article.includes('"@type":"BlogPosting"') || !article.includes('"dateModifi
 const rss = await readFile(join(dist, 'blog/rss.xml'), 'utf8');
 if (!rss.includes('<title>Shiba Blog</title>')) throw new Error('RSS feed is missing its Blog title');
 const sitemap = await readFile(join(dist, 'sitemap.xml'), 'utf8');
-for (const route of ['/employees/', '/features/approval-gates/', '/industries/agencies/', '/research/approval-first-ai/']) {
+for (const route of ['/agents/', '/features/approval-gates/', '/industries/agencies/', '/research/approval-first-ai/']) {
   if (!sitemap.includes(`https://tryshiba.dev${route}`)) throw new Error(`Sitemap is missing ${route}`);
 }
 if (!sitemap.includes('<loc>https://tryshiba.dev/reference/api/</loc>') || /\/reference\/api\/[^<]/.test(sitemap)) throw new Error('Sitemap must list the API home and no API operation pages');
