@@ -4,8 +4,9 @@ import { type FormEvent, type JSX, useEffect, useRef, useState } from "react";
 
 const labelClass = "flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)";
 const inputClass = "w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)";
-/** The source and the chosen team go into the same note, so they need some of its space. */
-const NOTE_LIMIT = ACCESS_REQUEST_LIMITS.note - 100;
+/** The source and the chosen team go into the same note, so each needs some of its space. */
+const NOTE_LIMIT = ACCESS_REQUEST_LIMITS.note - 40;
+const TEAM_SPACE = 60;
 
 /** `email` and `name` are what the person typed in the form before this one. `team` is the ready team of the link that they followed. */
 export function AccessRequestForm({ email, name, team }: { email?: string; name?: string; team?: BusinessType }): JSX.Element {
@@ -69,7 +70,7 @@ export function AccessRequestForm({ email, name, team }: { email?: string; name?
       </label>
       <label className={labelClass}>
         What should Shiba do for you? (optional)
-        <textarea name="note" rows={3} maxLength={NOTE_LIMIT} className={`${inputClass} py-2.5`} />
+        <textarea name="note" rows={3} maxLength={team ? NOTE_LIMIT - TEAM_SPACE : NOTE_LIMIT} className={`${inputClass} py-2.5`} />
       </label>
       <label className={labelClass}>
         How did you hear about Shiba? (optional)

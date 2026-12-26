@@ -371,9 +371,21 @@ describe("the first steps of a workspace", () => {
     open(NEW);
     fireEvent.click(await screen.findByRole("button", { name: "Show all types" }));
     choose(/^Law office/);
+    // The words about the first choice go away with it.
+    expect(screen.queryByText(/on the website/)).toBeNull();
     cleanup();
     open(NEW);
     expect((await screen.findByRole<HTMLInputElement>("radio", { name: /^Law office/ })).checked).toBe(true);
+  });
+
+  it("uses the newest choice for this visit when the browser refuses to store it", () => {
+    follow("agencies");
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    follow("law-offices");
+    refuse.mockRestore();
+    expect(linkedTeam()).toBe("law-offices");
+    follow("agencies");
+    expect(linkedTeam()).toBe("agencies");
   });
 
   it("does not open a choice from the website that is two weeks old", () => {

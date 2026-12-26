@@ -214,7 +214,7 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
     heading.current?.focus();
     setAsking(open);
   };
-  // The person answered, so the team from the website does not open again.
+  // The person saved, closed or changed it, so the team from the website does not open again.
   const answerLinked = () => {
     forgetLinkedTeam();
     setLinked(undefined);
@@ -280,6 +280,7 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
           actorId={props.actorId}
           status={status}
           primaryClass={mainClass}
+          onOtherType={answerLinked}
           onLater={() => {
             answerLinked();
             showSetup(false);
