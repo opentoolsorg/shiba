@@ -140,3 +140,20 @@ function sse(ctx: V1Context, first: Spine, initial: PublicEvent[], from: number,
   const body = new ReadableStream<Uint8Array>({ start(controller) { void loop(controller); }, cancel: stop });
   return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } });
 }
+
+/** Reads the spine from `start` and projects the events that pass the filters. */
+export async function readEvents(ctx: Pick<V1Context, "forward">, start: number | null, filters: ReturnType<typeof eventFilters>): Promise<"expired" | Response | { spine: Spine; events: PublicEvent[] }> {
+  const spine = await readSpine(ctx, start);
+  if (spine instanceof Response) return spine;
+  if (expired(spine, start)) return "expired";
+  const events = await project(ctx, spine, new Map<string, string>(), filters);
+  return events instanceof Response ? events : { spine, events };
+}
+
+/** One page. Nothing past the snapshot head matched, so a caller resumes from there rather than rescanning. */
+export function eventPage({ spine, events }: { spine: Spine; events: PublicEvent[] }, start: number | null, limit: number) {
+  const page = events.slice(0, limit);
+  const last = page.at(-1);
+  const hasMore = events.length > limit;
+  return { events: page, hasMore, nextCursor: hasMore && last ? last.cursor : String(Math.max(start ?? 0, spine.latestSeq)) };
+}

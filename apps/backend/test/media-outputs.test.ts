@@ -12,7 +12,7 @@ import { readRunComputerScreenshot, saveRunComputerScreenshot } from "../src/run
 vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeof import("../src/request-auth.js")>(), resolveRequestIdentity: async (request: Request) => ({ authorized: request.headers.has("x-test-user"), userId: request.headers.get("x-test-user") }) }));
 vi.mock("../src/org-request-auth.js", () => ({ resolveOrgForApiRequest: async () => ({ orgId: "team:ws", workspace: { workspaceId: "ws" } }) }));
 const databases: Array<{ close(): void }> = [];
-afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+afterEach(() => { vi.useRealTimers(); for (const db of databases.splice(0)) db.close(); });
 function fixture() {
   const { database, sqlite } = customAgentD1({ bare: true });
   databases.push(sqlite);
@@ -182,7 +182,10 @@ describe("video modes", () => {
       }),
       poll: vi.fn(async () => ({ status: "completed" as const, mp4: new Uint8Array([0, 0, 0, 0, 102, 116, 121, 112, 1, 2, 3, 4]) })),
     };
-    const result = await generateVideo(env, { prompt: "Edit it", mode: "video-editing", sourceVideoArtifactId: file.id, duration: 3, aspectRatio: "16:9" }, { runId: "run", userId: "alice", workspaceId: "ws" }, { backend, wait: async () => {}, maxPolls: 1 });
+    vi.useFakeTimers();
+    const pending = generateVideo(env, { prompt: "Edit it", mode: "video-editing", sourceVideoArtifactId: file.id, duration: 3, aspectRatio: "16:9" }, { runId: "run", userId: "alice", workspaceId: "ws" }, { backend });
+    await vi.runAllTimersAsync();
+    const result = await pending;
     expect(result).toMatchObject({ ok: true, artifactId: expect.stringMatching(/^file_/) });
     expect(sentVideo).toBe(btoa(String.fromCharCode(...sourceBytes)));
     expect(backend.start).toHaveBeenCalledOnce();

@@ -11,8 +11,14 @@ Effect is used and where it is not. This skill is the working checklist.
 ## Before you write
 
 1. Read the installed version, not your memory. Examples for version 2 or 3 are
-   wrong here. Start with `apps/backend/node_modules/effect/AGENTS.md`, then
-   search `ai-docs/src` and `src` in the same folder.
+   wrong here. The package contains its own guide, examples and source:
+   - `apps/backend/node_modules/effect/AGENTS.md`: how to write Effect code.
+   - `ai-docs/src`: short examples by subject, for example `09_testing`.
+   - `src`: the source. Each function has a comment that says when to use it.
+
+   Git ignores this folder, so a normal search does not find it. Use
+   `rg --no-ignore -L "timeoutOrElse" apps/backend/node_modules/effect/src`. If the
+   folder is missing, run `pnpm install`.
 2. Look at the nearest file in Shiba that does the same job (see the table).
 3. Ask if you need Effect. Simple reads, small time limits and pure functions
    stay plain TypeScript. The dashboard, Durable Object methods and
@@ -24,7 +30,8 @@ Effect is used and where it is not. This skill is the working checklist.
 | Close everything, also after an error | `apps/backend/src/preview/with-static-preview.ts` |
 | Try again | `withRetry` in `apps/backend/src/harness/retry.ts` |
 | A public API operation | `packages/shared/src/api/v1`, `apps/backend/src/api/v1` |
-| A test that moves the clock | `apps/backend/test/tool-chrome-browser.test.ts` |
+| The handler of a public API operation | `apps/backend/src/api/v1/threads-handler.ts`, with its logic in `apps/backend/src/v1/threads.ts` |
+| A test that moves the clock | `apps/backend/test/ai-sdk-language-model.test.ts` for an Effect, `apps/backend/test/harness-retry.test.ts` for a Promise |
 
 ## Rules
 
@@ -43,11 +50,16 @@ Effect is used and where it is not. This skill is the working checklist.
   `obs/log.ts` may write allowlisted diagnostic names and codes, not its
   message or stack, and no person may see the original cause.
 - **Names.** Use `Effect.fn("Area.action")` for a reusable function and
-  `Effect.gen` for inline code.
-- **Handlers.** Read the request, call one function, translate the error.
+  `Effect.gen` for inline code. An unexpected `/api/v1` failure logs these names
+  (`Runs.list > Runs.read`), so use the form `Area.action`.
+- **Handlers.** Read the request, call one function, translate the error. The
+  logic is plain TypeScript in `apps/backend/src/v1`. Check a body with a Zod
+  schema there, not by hand.
 
 ## Tests
 
 - Test what a user of the code sees: the result, the cancel, the close.
-- Use `TestClock` from `effect/testing` for time. Do not wait in a test.
+- Do not wait in a test. Use `TestClock` from `effect/testing` when the test runs
+  the Effect itself, and `vi.useFakeTimers()` when it calls a Promise function.
+- Do not add an option to the product code only to make a wait short in a test.
 - For a new wait, test a stop. For a new resource, test a failed start.

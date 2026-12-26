@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
+import { log } from "../src/obs/log.js";
 import { reportError } from "../src/observability.js";
 
 vi.mock("@cloudflare/sandbox", () => ({
@@ -28,14 +29,20 @@ async function call(path: string, orchestrator: (request: Request) => Promise<Re
 }
 
 describe("Effect-owned /api/v1 paths on an unexpected failure", () => {
-  it.each(["/threads/r1/runs", "/threads/r1/run-state", "/threads/r1/messages", "/threads/r1/pr/status", "/events"])(
-    "reports a dropped orchestrator connection on %s and answers the Worker's 500",
-    async (path) => {
-      const dropped = new Error("Network connection lost.");
-      expect(await call(path, async () => { throw dropped; })).toEqual({ status: 500, body: JSON.stringify({ error: "Internal error." }) });
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.anything(), "worker", dropped);
-    },
-  );
+  it.each([
+    ["/threads/r1/runs", "Runs.list > Runs.read"],
+    ["/threads/r1/run-state", "Runs.state > Runs.read"],
+    ["/threads/r1/messages", "Threads.messages > Threads.read"],
+    ["/threads/r1/pr/status", "Pulls.status > Runs.read"],
+    ["/events", "Events.list"],
+  ])("reports a dropped orchestrator connection on %s, names %s in the log and answers the Worker's 500", async (path, operation) => {
+    const line = vi.spyOn(log, "error");
+    const dropped = new Error("Network connection lost.");
+    expect(await call(path, async () => { throw dropped; })).toEqual({ status: 500, body: JSON.stringify({ error: "Internal error." }) });
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.anything(), "worker", dropped);
+    expect(line).toHaveBeenCalledWith("api_v1.unexpected_failure", { operation });
+    line.mockRestore();
+  });
 
   it("reports a run read that is not JSON", async () => {
     const result = await call("/threads/r1/runs", async () => new Response("<html>upstream</html>", { status: 200 }));

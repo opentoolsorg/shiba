@@ -282,6 +282,7 @@ How to use this file:
 
 ### Changed
 - The website has one Agents page at `/agents/`. It joins the Employees page, the list of use cases and the employee templates: 48 agents in six groups, and 14 ready teams by kind of business. Visitors can search, and pick a group. Each card says if the agent is in early access or a preview. `/employees/` and the list at `/use-cases/` redirect to it, and the page of each job keeps its address. Marketplace is now in the Resources menu.
+- If the public API fails for an unexpected reason, the server log now names the failed operation, for example `Runs.list > Runs.read`. Before, it named only the API.
 - `pnpm run bootstrap` asks fewer questions. It finds your Cloudflare account, `workers.dev` subdomain and hostname from the sign-in, keeps optional features at their defaults, and uses a locked deploy for a new installation behind Cloudflare Access. `pnpm run bootstrap --advanced` asks every question.
 - The website sitemap lists the API reference home only, not each API page. The website has one sitemap, `/sitemap.xml`, and the addresses of the second one redirect to it. The copies of the website on `pages.dev` tell search engines not to index them. The footer and `llms.txt` link to the page that compares Shiba with Viktor, and that page starts with a direct answer.
 - The dashboard waits less for data. The hosted Worker now runs beside its database, and the **Needs you** list reads its parts together. Self-host installs keep Cloudflare's automatic placement.

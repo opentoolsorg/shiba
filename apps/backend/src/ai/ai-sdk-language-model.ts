@@ -56,35 +56,34 @@ export const layerFromAiSdk = (model: AiSdkModel): Layer.Layer<LanguageModel.Lan
   Layer.effect(
     LanguageModel.LanguageModel,
     LanguageModel.make({
-      generateText: (options) =>
-        Effect.gen(function* () {
-          const { singlePrompt, ...settings } = yield* Effect.service(AiSdkCallSettings);
-          const text = yield* Effect.tryPromise({
-            try: async (signal) => {
-              const { system, messages } = toAiSdkMessages(options.prompt);
-              const only = singlePrompt && messages.length === 1 && messages[0]!.role === "user" ? messages[0]!.content : undefined;
-              const result = await generateText({
-                model,
-                ...(system ? { system } : {}),
-                ...(typeof only === "string" ? { prompt: only } : { messages }),
-                tools: {},
-                ...settings,
-                abortSignal: signal,
-              });
-              return result.text;
-            },
-            catch: (error) =>
-              aiError(
-                isProviderBusy(error)
-                  ? new AiError.RateLimitError({})
-                  : new AiError.UnknownError({ description: error instanceof Error ? error.message : "AI SDK call failed" }),
-              ),
-          });
-          return [
-            { type: "text" as const, text },
-            { type: "finish" as const, reason: "stop" as const, usage: { inputTokens: {}, outputTokens: {} } },
-          ];
-        }),
+      generateText: Effect.fn("LanguageModel.generateText")(function* (options) {
+        const { singlePrompt, ...settings } = yield* Effect.service(AiSdkCallSettings);
+        const text = yield* Effect.tryPromise({
+          try: async (signal) => {
+            const { system, messages } = toAiSdkMessages(options.prompt);
+            const only = singlePrompt && messages.length === 1 && messages[0]!.role === "user" ? messages[0]!.content : undefined;
+            const result = await generateText({
+              model,
+              ...(system ? { system } : {}),
+              ...(typeof only === "string" ? { prompt: only } : { messages }),
+              tools: {},
+              ...settings,
+              abortSignal: signal,
+            });
+            return result.text;
+          },
+          catch: (error) =>
+            aiError(
+              isProviderBusy(error)
+                ? new AiError.RateLimitError({})
+                : new AiError.UnknownError({ description: error instanceof Error ? error.message : "AI SDK call failed" }),
+            ),
+        });
+        return [
+          { type: "text" as const, text },
+          { type: "finish" as const, reason: "stop" as const, usage: { inputTokens: {}, outputTokens: {} } },
+        ];
+      }),
       streamText: () => {
         throw new Error("Streaming is not supported by the AI SDK text adapter");
       },
@@ -99,19 +98,18 @@ export interface TextCall {
 }
 
 /** A failure in `runText`: `rate_limit_exceeded` when the provider reported it was busy, `request_timeout` on deadline. */
-export const runText = (call: TextCall): Effect.Effect<string, RunError> =>
-  Effect.gen(function* () {
-    const model = yield* tryRunPromise(async () => call.model());
-    const response = yield* LanguageModel.generateText({ prompt: call.prompt }).pipe(
-      Effect.provide(layerFromAiSdk(model)),
-      Effect.provideService(AiSdkCallSettings, call.settings ?? {}),
-      Effect.timeoutOrElse({
-        duration: call.timeoutMs,
-        orElse: () => Effect.fail(toTaggedError("request_timeout", `Model call exceeded ${call.timeoutMs}ms`)),
-      }),
-      Effect.mapError((error) =>
-        "code" in error ? error : toTaggedError(error.reason._tag === "RateLimitError" ? "rate_limit_exceeded" : "server_error", error.message),
-      ),
-    );
-    return response.text;
-  });
+export const runText = Effect.fn("LanguageModel.runText")(function* (call: TextCall): Effect.fn.Return<string, RunError> {
+  const model = yield* tryRunPromise(async () => call.model());
+  const response = yield* LanguageModel.generateText({ prompt: call.prompt }).pipe(
+    Effect.provide(layerFromAiSdk(model)),
+    Effect.provideService(AiSdkCallSettings, call.settings ?? {}),
+    Effect.timeoutOrElse({
+      duration: call.timeoutMs,
+      orElse: () => Effect.fail(toTaggedError("request_timeout", `Model call exceeded ${call.timeoutMs}ms`)),
+    }),
+    Effect.mapError((error) =>
+      "code" in error ? error : toTaggedError(error.reason._tag === "RateLimitError" ? "rate_limit_exceeded" : "server_error", error.message),
+    ),
+  );
+  return response.text;
+});

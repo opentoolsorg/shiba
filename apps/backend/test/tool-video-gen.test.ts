@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { Env } from "../src/env.js";
 import { getFile, insertFileRecord } from "../src/files/files-store.js";
@@ -86,15 +86,24 @@ describe("video capability and registration", () => {
 });
 
 describe("video job lifecycle", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  /** Runs the job and moves the clock over every wait. */
+  const run = async (...args: Parameters<typeof generateVideo>) => {
+    const started = Date.now();
+    const result = generateVideo(...args);
+    await vi.runAllTimersAsync();
+    return { result: await result, waitedMs: Date.now() - started };
+  };
+
   it("starts once, polls, and stores MP4 bytes and a private file record", async () => {
     const { env, put, backend } = fixture();
     backend.poll.mockResolvedValueOnce({ status: "pending" }).mockResolvedValueOnce({ status: "completed", mp4 });
-    const wait = vi.fn(async () => {});
-    const result = await generateVideo(env, input, context, { backend, wait });
+    const { result, waitedMs } = await run(env, input, context, { backend });
     expect(backend.start).toHaveBeenCalledExactlyOnceWith(input, undefined);
     expect(backend.poll).toHaveBeenCalledTimes(2);
     expect(backend.poll).toHaveBeenCalledWith("job_1");
-    expect(wait).toHaveBeenCalledTimes(2);
+    expect(waitedMs).toBe(20_000);
     expect(put).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^outputs\/videos\/.+\.mp4$/), mp4, {
       httpMetadata: { contentType: "video/mp4" },
       customMetadata: { kind: "output", runId: context.runId, ownerId: context.userId },
@@ -118,7 +127,7 @@ describe("video job lifecycle", () => {
   it("returns a plain failure without storing bytes", async () => {
     const { env, backend, put } = fixture();
     backend.poll.mockResolvedValue({ status: "failed" });
-    const result = await generateVideo(env, input, context, { backend, wait: async () => {} });
+    const { result } = await run(env, input, context, { backend });
     expect(result).toEqual({ ok: false, error: "Video generation failed. Try another prompt." });
     expect(put).not.toHaveBeenCalled();
   });
@@ -126,9 +135,10 @@ describe("video job lifecycle", () => {
   it("bounds polling and warns that a timed out job may still be billed", async () => {
     const { env, backend, put } = fixture();
     backend.poll.mockResolvedValue({ status: "pending" });
-    const result = await generateVideo(env, input, context, { backend, wait: async () => {}, maxPolls: 3 });
+    const { result, waitedMs } = await run(env, input, context, { backend });
     expect(backend.start).toHaveBeenCalledOnce();
-    expect(backend.poll).toHaveBeenCalledTimes(3);
+    expect(backend.poll).toHaveBeenCalledTimes(60);
+    expect(waitedMs).toBe(600_000);
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining("timed out") });
     expect(result.error).toContain("charge");
     expect(put).not.toHaveBeenCalled();
@@ -170,7 +180,7 @@ describe("video job lifecycle", () => {
 
   it("does not start a paid job after a stop", async () => {
     const { env, backend } = fixture();
-    const result = await generateVideo(env, input, context, { backend, wait: async () => {}, signal: AbortSignal.abort() });
+    const { result } = await run(env, input, context, { backend, signal: AbortSignal.abort() });
     expect(result).toEqual({ ok: false, error: "Video generation was cancelled before it started." });
     expect(backend.start).not.toHaveBeenCalled();
   });
@@ -178,7 +188,7 @@ describe("video job lifecycle", () => {
   it("does not expose provider exception details or retry creation", async () => {
     const { env, backend, put } = fixture();
     backend.start.mockRejectedValue(new Error("credential=private-test-value"));
-    const result = await generateVideo(env, input, context, { backend, wait: async () => {} });
+    const { result } = await run(env, input, context, { backend });
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining("may have charged") });
     expect(JSON.stringify(result)).not.toContain("private-test-value");
     expect(backend.start).toHaveBeenCalledOnce();
@@ -197,7 +207,7 @@ describe("video job lifecycle", () => {
   it("warns about possible charges after a poll request fails", async () => {
     const { env, backend, put } = fixture();
     backend.poll.mockRejectedValue(new Error("private provider diagnostics"));
-    const result = await generateVideo(env, input, context, { backend, wait: async () => {} });
+    const { result } = await run(env, input, context, { backend });
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining("may have charged") });
     expect(result.error).toContain("check your account before retrying");
     expect(JSON.stringify(result)).not.toContain("private provider diagnostics");
@@ -208,14 +218,14 @@ describe("video job lifecycle", () => {
   it("removes the R2 object if file registration fails", async () => {
     const { env, backend, put, remove } = fixture();
     vi.mocked(insertFileRecord).mockRejectedValue(new Error("database failed"));
-    expect(await generateVideo(env, input, context, { backend, wait: async () => {} })).toMatchObject({ ok: false });
+    expect((await run(env, input, context, { backend })).result).toMatchObject({ ok: false });
     expect(remove).toHaveBeenCalledExactlyOnceWith(put.mock.calls[0]?.[0]);
   });
 
   it("rejects non-MP4 output", async () => {
     const { env, backend, put } = fixture();
     backend.poll.mockResolvedValue({ status: "completed", mp4: new TextEncoder().encode("not a real mp4 video") });
-    expect(await generateVideo(env, input, context, { backend, wait: async () => {} })).toMatchObject({ ok: false, error: expect.stringContaining("invalid MP4") });
+    expect((await run(env, input, context, { backend })).result).toMatchObject({ ok: false, error: expect.stringContaining("invalid MP4") });
     expect(put).not.toHaveBeenCalled();
   });
 
@@ -231,7 +241,7 @@ describe("video job lifecycle", () => {
     const { env, backend } = fixture();
     vi.mocked(getFile).mockResolvedValue({ id: artifactId, workspaceId: context.workspaceId, createdBy: context.userId, mime: "image/png", size: 3 } as never);
     Object.assign(env, { FILES: { get: vi.fn(async (key: string) => key === "files/source.png" ? { size: 3, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer } : null) } });
-    const result = await generateVideo(env, { ...input, sourceImageArtifactId: artifactId }, context, { backend, wait: async () => {} });
+    const { result } = await run(env, { ...input, sourceImageArtifactId: artifactId }, context, { backend });
     expect(result.ok).toBe(true);
     expect(backend.start).toHaveBeenCalledWith({ ...input, sourceImageArtifactId: artifactId }, { data: "AQID", mime: "image/png" });
   });

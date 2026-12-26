@@ -45,3 +45,6 @@ fi
 
 # Exercise the built public Shopify page at real phone viewports, with network blocked.
 node "$SCRIPT_DIR/drive-shopify-mobile.ts"
+
+# Exercise the built Agents finder and legacy links at phone and desktop viewports.
+node "$SCRIPT_DIR/drive-agents-mobile.ts"
