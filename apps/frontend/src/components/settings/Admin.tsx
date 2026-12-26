@@ -2,6 +2,7 @@ import { type JSX, type ReactNode, useCallback, useEffect, useState } from "reac
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
 import { SkeletonLines } from "../surface";
+import { PeopleAccess } from "./PeopleAccess";
 
 interface AdminWorkspaceRow {
   workspaceId: string;
@@ -52,7 +53,7 @@ export function AdminSettings({ onOpenTeam }: { onOpenTeam?: () => void }): JSX.
 
   return (
     <section className="flex flex-col gap-6 text-sm">
-      <p className="text-xs text-(--muted-foreground-2)">A read-only view of workspaces and database table sizes.</p>
+      <PeopleAccess />
       <AdminTable
         title="Workspaces"
         columns={["Name", "Members"]}

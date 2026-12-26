@@ -68,7 +68,7 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
   or a low-privilege authenticated caller exceeding role, workspace, quota or budget boundaries (for example,
   cross-workspace unavailability or consumption of shared capacity or another workspace's budget). Authorized
   use within the caller's own limits is not enough. Use safe fakes, not live load testing. (assumed)
-- V5 Check a finding with a test in `apps/backend/test`. Command, from `apps/backend`: `pnpm exec vitest run test/<file>.test.ts`. Use the in-memory fakes and dummy credentials. Do not call a live address.
+- V5 Check a finding with a test in the affected package. For backend tests, from `apps/backend`: `pnpm exec vitest run test/<file>.test.ts`. For desktop tests, from `apps/desktop`: `pnpm exec vitest run <test-file>`. Use the in-memory fakes and dummy credentials. Do not call a live address.
 - V6 These tests lock the non-negotiable rules: `tradeoff-contracts.test.ts`, `codex-subscription.test.ts`, `phase1-core-loop.integration.test.ts`. A fix does not weaken them.
 
 ## Surfaces
@@ -81,9 +81,9 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
   - I1 With `ACCESS_AUD`, the identity email comes only from a verified Access token. An email header from the client is removed. Enforced: `apps/backend/src/access-jwt.ts` `withVerifiedAccessIdentity`.
   - I2 `x-shiba-principal` and the device identity headers of an outside request are removed before a route runs. Enforced: `apps/backend/src/index.ts` `fetch`, `apps/backend/src/device-identity.ts` `stripDeviceIdentityHeaders`.
   - I3 A route in the phase `authenticated` or `model` runs only after `isAuthorizedRequest`, or the path is on an exemption list and its handler checks a signature or token. Enforced: `apps/backend/src/index.ts` `fetch`, `apps/backend/src/request-auth.ts` `isAuthenticated`.
-  - I4 An invited account gets an API only if its exact path is listed and the membership is active on that request. Enforced: `apps/backend/src/team-member-auth.ts` `enforceTeamMemberApiPolicy`.
+  - I4 An invited account gets only the restricted API allowlist. Workspace APIs require active membership; explicitly allowed personal routes and stop/unpair operations have their own identity and ownership rules. Enforced: `apps/backend/src/team-member-auth.ts` `enforceTeamMemberApiPolicy`.
   - I5 With `INTERNAL_SIGNING_KEY`, a vouched header to a Durable Object needs a valid signature that is at most 60 seconds old. Enforced: `apps/backend/src/edge-identity.ts` `verifyInternalRequest`.
-  - I6 With no sign-in configured, only loopback requests are accepted. Enforced: `apps/backend/src/request-auth.ts` `isAuthenticated`.
+  - I6 With no sign-in configured, the ordinary identity fallback accepts only loopback requests; surface-specific exemptions and separately verified credentials remain governed by their own rules. Enforced: `apps/backend/src/request-auth.ts` `isAuthenticated`.
 - sinks: each dashboard API, Durable Object calls, redirects
 
 ### S2 Dashboard and workspace APIs
@@ -105,6 +105,7 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
   - I11 A hosted page file is served with `sandbox allow-scripts`, without `allow-same-origin`. Enforced: `apps/backend/src/pages/hosted-pages-serve.ts` `hostedPageFileHeaders`.
   - I12 A guest token travels in the request body, and a guest file is a download. Enforced: `apps/backend/src/governance/guest-link-routes.ts` `handleGuestLink`.
   - I13 An archive download needs a valid signature, an end time in the future, and a stored object that matches size and hash. Enforced: `apps/backend/src/artifact-download.ts` `handleArtifactDownload`.
+  - I43 A file behind a share link is a download, and the link works only while the workspace allows public links. Enforced: `apps/backend/src/share-routes.ts` `handleShare`, `apps/backend/src/governance/share-links-store.ts` `resolveShareLinkByToken`.
 - sinks: responses on the dashboard origin
 
 ### S4 Webhooks, chat channels and inbound mail
@@ -113,9 +114,9 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - input: event bodies, signatures, sender names, mail and attachments
 - invariants:
   - I14 A Slack request needs a valid signature that is at most five minutes old. Enforced: `apps/backend/src/slack.ts` `verifySlackRequest`.
-  - I15 GitHub, Stripe, Discord and Linear events need a valid signature over the raw body. Enforced: `apps/backend/src/security.ts` `verifyGitHubWebhookSignature`, `apps/backend/src/workspace-billing.ts` `verifyStripeSignature`, `apps/backend/src/channels/discord/index.ts` `verifyDiscordRequest`, `apps/backend/src/linear/webhook.ts` `verifyLinearWebhook`.
+  - I15 GitHub, Stripe, Discord and Linear events need a valid signature over the raw body. One local-only exception: Linear with no secret and `LINEAR_ALLOW_UNSIGNED_WEBHOOK=1`. Enforced: `apps/backend/src/security.ts` `verifyGitHubWebhookSignature`, `apps/backend/src/workspace-billing.ts` `verifyStripeSignature`, `apps/backend/src/channels/discord/index.ts` `verifyDiscordRequest`, `apps/backend/src/linear/webhook.ts` `verifyLinearWebhook`.
   - I16 Mail to an address that is not registered is refused. Enforced: `apps/backend/src/email-handler.ts` `handleInboundEmail`.
-  - I17 A mail body reaches a tool result only with the untrusted label. Enforced: `apps/backend/src/mailbox-store.ts` `wrapUntrusted`.
+  - I17 A full mail body reaches a tool result only with the untrusted label. Short extracts, such as a code or a link, come beside a security notice. Enforced: `apps/backend/src/mailbox-store.ts` `wrapUntrusted`.
 - sinks: queued work, employee turns, approval decisions, billing state
 
 ### S5 Approvals and the start of work
@@ -123,8 +124,8 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - reached by: P5, P6, P7, P8
 - input: decisions, input hashes, run requests, thread keys
 - invariants:
-  - I18 A run starts only if its approval evidence matches the hash of the input that will run. Enforced: `packages/shared/src/approvals.ts` `runInputHash`, `apps/backend/src/agents/orchestrator.ts`.
-  - I19 An automation cannot decide an approval, and an empty approver list means that nobody on that channel can. Enforced: `apps/backend/src/approval-resolve-auth.ts` `approvalResolveForbidden`.
+  - I18 A run starts only if its approval evidence matches the hash of the input that will run. One exception: a read-only follow-up review of a pull request that Shiba opened. Enforced: `packages/shared/src/approvals.ts` `runInputHash`, `apps/backend/src/agents/orchestrator.ts`. The sandbox debug routes attach only to a container that already runs: `apps/backend/src/sandbox-routes.ts`.
+  - I19 An automation cannot decide an approval, and an empty approver list means that nobody can decide a shared approval on that channel. An owner still decides their own on the dashboard. Enforced: `apps/backend/src/approval-resolve-auth.ts` `approvalResolveForbidden`.
   - I20 An invited account cannot request a sandbox run. Enforced: `apps/backend/src/team-member-auth.ts` `refuseRestrictedEmployeeRun`.
 - sinks: sandbox start, mail, pull requests, publication
 
@@ -144,8 +145,8 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - reached by: P5, P6, P8
 - input: keys that a person enters, key ids, provider answers
 - invariants:
-  - I25 A stored secret is encrypted and bound to its purpose. Enforced: `apps/backend/src/vault.ts` `encryptSecret`.
-  - I26 An agent token is stored by its hash and shown once. Enforced: `apps/backend/src/agent-tokens.ts` `createToken`.
+  - I25 A stored secret is encrypted. The additional data that its caller passes binds it to its purpose and owner. Enforced: `apps/backend/src/vault.ts` `encryptSecret` and its callers.
+  - I26 An agent token is stored by its hash and shown once. Enforced: `apps/backend/src/agent-tokens.ts` `createApiKey`, `scripts/mint-token.ts`, `apps/backend/src/oauth-mcp.ts`.
 - sinks: provider calls, API answers, logs
 
 ### S8 MCP, OAuth and the v1 API
@@ -153,10 +154,11 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - reached by: P1, P6
 - input: bearer tokens, tool arguments, client registration, redirect addresses
 - invariants:
-  - I27 An MCP request without a valid token stops before the MCP handler. Enforced: `apps/backend/src/mcp-routes.ts` `handleMcp`.
+  - I27 An MCP request without a valid token stops before the MCP handler. An `shk_` API key is not valid there. Enforced: `apps/backend/src/mcp-routes.ts` `handleMcp`.
   - I28 A token acts only with its own scopes. Enforced: `apps/backend/src/agent-tokens.ts` `requireScope`.
   - I29 An OAuth token stops working when its grant is revoked. Enforced: `apps/backend/src/mcp-routes.ts` `handleMcp`, `activeMcpGrantForClient`.
   - I30 A refresh token of a device works once. Its second use revokes the device. Enforced: `apps/backend/src/device-auth.ts` `refreshDeviceToken`.
+  - I45 Only a deployment operator can list and revoke the paired devices and connected apps of other people. A revoked one stops at its next request. Enforced: `apps/backend/src/people-access-routes.ts` `handlePeopleAccess`.
 - sinks: runs, mail, notes, memory, token management
 
 ### S9 Employee tools and connected apps
@@ -164,8 +166,8 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - reached by: P2, P5, P8
 - input: model-chosen tool names and arguments, app answers, addresses
 - invariants:
-  - I31 The tool policy, connection and approval are checked again just before each tool call. Enforced: `apps/backend/src/employee-tool-policy.ts` `dispatchEmployeeTool`.
-  - I32 A custom address is https, has no credentials, and is not a private or reserved host. Enforced: `apps/backend/src/custom-endpoints.ts` `validateCustomEndpointBaseURL`, `apps/backend/src/webhooks/ssrf.ts` `validateWebhookDestination`.
+  - I31 The tool policy, connection and approval are checked again just before each tool call. Enforced: `apps/backend/src/employee-tool-policy.ts` `dispatchEmployeeTool`, `apps/backend/src/external-mcp.ts`, `apps/backend/src/custom-api-employee.ts`, `apps/backend/src/workspace-integration-actions.ts` `executeWorkspaceAction`.
+  - I32 A custom address is https, has no credentials, and is not a private or reserved host. A request to it does not follow redirects. Enforced: `apps/backend/src/custom-endpoints.ts` `validateCustomEndpointBaseURL`, `apps/backend/src/webhooks/ssrf.ts` `validateWebhookDestination`.
 - sinks: actions in connected apps, outbound requests from the Worker
 
 ### S10 Browser of an employee and of a chat
@@ -175,7 +177,8 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - invariants:
   - I33 The browser opens only public addresses, and checks the address again on each read. Enforced: `apps/backend/src/tools/browser-url.ts` `assertPublicBrowserUrl`, `apps/backend/src/tools/browser-session-do.ts`.
   - I34 While a person has control, agent commands get no page content. Enforced: `apps/backend/src/tools/browser-session-do.ts`.
-  - I35 A saved cookie profile is encrypted for one organization, employee and origin. It loads only for the same site. Enforced: `apps/backend/src/tools/browser-profiles.ts`.
+  - I35 A saved cookie profile is encrypted for one organization, employee and origin. It loads only for the same site, and an open session cannot save it again after a person deletes it. Enforced: `apps/backend/src/tools/browser-profiles.ts`.
+  - I44 In Chat and on `/mcp`, a click that submits a form needs human approval, whatever its selector says. Enforced: `apps/backend/src/tools/browser-session-do.ts` `assertSelectorAction`, `extensions/chrome-sidepanel-browser/background.ts`.
 - sinks: clicks and text on real sites, saved sign-ins, screenshots
 
 ### S11 Local computers and agent hosts
@@ -192,7 +195,7 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - reached by: P2, P5, P6
 - input: trigger tokens, event data, chat messages with a mention
 - invariants:
-  - I38 An automation run waits for a person before it starts. Enforced: `apps/backend/src/automations.ts` `authorizeAutomationRun`.
+  - I38 An automation run waits for a person before it starts. Enforced: `apps/backend/src/automations-do.ts` `queueOnOrchestrator`, which only creates a pending approval.
 - sinks: queued runs and their cost
 
 ### S13 Desktop, mobile and installer
@@ -200,7 +203,7 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 - reached by: P1, P2, P8
 - input: pages in the window, deep links, OAuth answers
 - invariants:
-  - I39 A privileged desktop call comes from the main frame of the own window at the configured origin. Enforced: `apps/desktop/src/ipc-trust.ts` `createDashboardTrust`.
+  - I39 A privileged desktop call comes from the main frame of the own window at the configured origin, or from a page that ships with the app. Enforced: `apps/desktop/src/ipc-trust.ts` `createDashboardTrust`.
   - I40 The desktop window does not leave the configured origin, except for a listed sign-in host or a Cloudflare Access host. Enforced: `apps/desktop/src/navigation.ts` `decideNavigation`.
 - sinks: local daemon control, screen capture, Cloudflare account of the installer user
 

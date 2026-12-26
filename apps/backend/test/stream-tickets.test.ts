@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import type { V1Context } from "../src/v1/context.js";
+import { createPairingCode, redeemPairingCode, revokeDevice } from "../src/device-auth.js";
 import { handleStreamTicketsV1, principalForStreamTicket } from "../src/v1/stream-tickets.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 function kv() {
   const data = new Map<string, string>();
@@ -43,9 +45,14 @@ describe("short-lived stream tickets", () => {
 });
 
 describe("stream ticket authority binding", () => {
-  it("does not mint for an unresolved thread and carries device identity into SSE rechecks", async () => {
-    const store = kv();
-    const env = { AGENT_TOKENS: store } as unknown as Env;
+  it("does not mint for an unresolved thread and stops a ticket when its device is revoked", async () => {
+    const env = {
+      AGENT_TOKENS: kv(),
+      AGENT_AUDIT: customAgentD1().database,
+      DEVICE_TOKEN_SECRET: "device-test-secret-at-least-32-characters",
+    } as unknown as Env;
+    const pairing = await createPairingCode(env, { userId: "owner@example.test" });
+    const { device } = await redeemPairingCode(env, { code: pairing.code, deviceName: "Phone", platform: "ios" });
     const missingCtx: V1Context = {
       request: new Request("https://worker.test/api/v1/threads/missing/stream-tickets", {
         method: "POST",
@@ -73,14 +80,16 @@ describe("stream ticket authority binding", () => {
         principal: "owner@example.test",
         orgId: "self-hosted",
         scopes: ["api:read", "api:write"],
-        device: { deviceId: "dev_1" },
+        device: { deviceId: device.deviceId },
       },
     };
     const minted = await handleStreamTicketsV1(ctx);
     const body = (await minted?.json()) as { streamUrl: string };
     expect((await principalForStreamTicket(new Request(body.streamUrl), env))?.device).toEqual({
-      deviceId: "dev_1",
+      deviceId: device.deviceId,
     });
+    await revokeDevice(env, "owner@example.test", device.deviceId);
+    expect(await principalForStreamTicket(new Request(body.streamUrl), env)).toBeNull();
   });
 });
 

@@ -404,8 +404,20 @@ export class InstallerSession {
   }
 
   async #completeOAuth(input: JsonObject): Promise<JsonObject> {
+    const presentedState = typeof input.state === "string" ? input.state : "";
     if (typeof input.error === "string") {
       await this.#updateState((state) => {
+        // Any site can open this address, so only the pending sign-in can fail here.
+        if (
+          state.oauth.status !== "pending" ||
+          !state.oauth.state ||
+          !constantTimeEqual(presentedState, state.oauth.state)
+        ) {
+          throw new InstallerError(
+            "oauth_state_mismatch",
+            "OAuth callback state did not match the pending installer session",
+          );
+        }
         state.oauth = {
           status: "failed",
           error: sanitizeErrorText(input.error_description ?? input.error),
@@ -415,7 +427,6 @@ export class InstallerSession {
       return { connected: false };
     }
     const code = typeof input.code === "string" ? input.code : "";
-    const presentedState = typeof input.state === "string" ? input.state : "";
     if (!code || !presentedState)
       throw new UserInputError("OAuth callback requires code and state");
 

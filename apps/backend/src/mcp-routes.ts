@@ -46,7 +46,8 @@ export async function handleMcp(request: Request, env: Env, _ctx: ExecutionConte
   const record = token === null
     ? null
     : (await verifyToken(env, token) ?? (token.startsWith("sho_") ? await verifyOAuthAccessToken(env, token) : null));
-  if (!record) {
+  // `shk_` API keys are for `/api/v1` only, where their own rate limit applies.
+  if (!record || record.kind === "api_key") {
     // WWW-Authenticate points MCP clients at the protected-resource doc so
     // OAuth-capable clients discover the flow instead of just dying on 401.
     return Response.json(

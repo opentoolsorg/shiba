@@ -1,0 +1,118 @@
+---
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import PageTop from '../../components/site/PageTop.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
+import { SAMPLE_CSV, reviewLaunchCsv } from '../../lib/shopify-launch-review';
+const path = '/solutions/shopify/';
+const description = 'Review a Shopify product export before launch. Check a sample CSV for catalog issues, then request an early-access pilot for your agency.';
+const initial = reviewLaunchCsv(SAMPLE_CSV);
+---
+<MarketingPage fresh path={path} title="Shopify launch reviewer for agencies | Shiba" description={description} breadcrumbs={[{name:'Home',path:'/'},{name:'E-commerce',path:'/industries/e-commerce/'},{name:'Shopify launch reviewer',path}]} schema={{'@context':'https://schema.org','@type':'WebPage',name:'Shopify launch reviewer for agencies',description,url:'https://tryshiba.dev'+path}}>
+  <PageTop title="Catch catalog gaps before your clients launch." lead="Give Shiba a product export and your checklist. Find the rows that need attention before anyone edits the store." coat="operations" more={{label:'Try the sample review',href:'#review-demo'}} />
+  <section class="tight" id="review-demo" aria-labelledby="review-title">
+    <div class="wrap">
+      <div class="top"><h2 id="review-title">A launch checklist, in action.</h2><p class="lead">Try a fictional export or paste a small product CSV. The checker runs in this page, not in a connected store. It does not transmit your input.</p></div>
+      <div class="review-board">
+        <div>
+          <label for="launch-csv">Product export (up to 1 MB, 5,000 rows)</label>
+          <p class="fine">Required columns: URL handle, Title, SKU, Price, Product image URL. Legacy export headers also work. Use sample or non-sensitive data.</p>
+          <textarea id="launch-csv" rows="9" spellcheck="false" maxlength="1000000">{SAMPLE_CSV}</textarea>
+          <div class="actions"><button class="btn" id="run-review" type="button" disabled>Check the export</button><button class="btn quiet" id="reset-review" type="button" disabled>Load sample</button></div>
+          <noscript><p class="fine">Enable JavaScript to run the local checker. The sample results are shown.</p></noscript>
+          <p id="review-error" role="alert" hidden></p>
+        </div>
+        <div>
+          <div class="report-head"><h3>Review findings</h3><span class="status">No store changes</span></div>
+          <p id="review-summary" role="status">{initial.products} products · {initial.rows} data rows · {initial.findings.length} findings</p>
+          <ul id="review-findings">
+            {initial.findings.map((finding) => <li><span class:list={['flag',finding.severity === 'Blocker' ? 'blocker' : 'review']}>{finding.severity}</span><div><b>{finding.check}</b><p class="fine">CSV row {finding.row} · {finding.handle}</p></div></li>)}
+          </ul>
+          <p class="fine limit">This small checklist checks data shape, title, SKU, price and image URL syntax. It does not open images, verify inventory or certify Shopify imports. A clean report is not a launch approval.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="tight" aria-labelledby="pack-title">
+    <div class="wrap">
+      <div class="top"><h2 id="pack-title">One reviewer, your agency's rules.</h2><p class="lead">The portable employee recipe is a starting point. It imports into a personal workspace for review; it does not connect apps or start work.</p></div>
+      <div class="cards3">
+        <article><h3>Bring one export</h3><p>Supply the Shopify CSV and client-approved launch checklist. No store login is required for this first review.</p></article>
+        <article><h3>Review the evidence</h3><p>Inspect the exact source rows, separate blockers from review items, and mark exceptions.</p></article>
+        <article><h3>Keep clients separate</h3><p>Use separate client workspaces and configure grants independently. Store changes stay with your team.</p></article>
+      </div>
+      <div class="actions recipe"><a class="btn quiet" href="/employee-packs/shopify-launch-reviewer.json" download>Download employee recipe</a><a href="/docs/templates/">How employee templates work</a></div>
+      <p class="fine">No connection, active schedule, live execution or write permission is included in the recipe. Team configuration and real-workspace validation are separate steps.</p>
+    </div>
+  </section>
+  <section class="tight" aria-labelledby="pilot-title">
+    <div class="wrap pilot">
+      <div><span class="status">Early-access pilot</span><h2 id="pilot-title">Bring one client launch.</h2><p>We scope a single review workflow with you, test it against known catalog issues, and agree on the price and ongoing support before work starts.</p></div>
+      <div><h3>What we measure</h3><ul><li>Time to prepare the launch review</li><li>Real issues found and false positives</li><li>Client-specific exceptions the reviewer must respect</li></ul><a class="btn" href="/demo/?job=shopify-launch-reviewer">Request a pilot</a><p class="fine">Hosted plans are not on sale yet. Hosting and AI costs are separate. No savings are guaranteed.</p></div>
+    </div>
+  </section>
+  <PageEnd title="Make the next launch less manual." lead="Bring an export and one checklist to a free demo." />
+</MarketingPage>
+<script>
+  import { reviewLaunchCsv, SAMPLE_CSV } from '../../lib/shopify-launch-review';
+  const field = document.querySelector<HTMLTextAreaElement>('#launch-csv');
+  const run = document.querySelector<HTMLButtonElement>('#run-review');
+  const reset = document.querySelector<HTMLButtonElement>('#reset-review');
+  const summary = document.querySelector<HTMLElement>('#review-summary');
+  const findings = document.querySelector<HTMLElement>('#review-findings');
+  const error = document.querySelector<HTMLElement>('#review-error');
+  if (field && run && reset && summary && findings && error) {
+    const check = () => {
+      findings.replaceChildren();
+      error.hidden = true;
+      try {
+        const result = reviewLaunchCsv(field.value);
+        summary.textContent = result.products + ' products · ' + result.rows + ' data rows · ' + result.findings.length + ' findings';
+        for (const finding of result.findings) {
+          const item = document.createElement('li');
+          const flag = document.createElement('span');
+          flag.className = 'flag ' + (finding.severity === 'Blocker' ? 'blocker' : 'review');
+          flag.textContent = finding.severity;
+          const detail = document.createElement('div');
+          const title = document.createElement('b');
+          title.textContent = finding.check;
+          const source = document.createElement('p');
+          source.className = 'fine';
+          source.textContent = 'CSV row ' + finding.row + ' · ' + finding.handle;
+          detail.append(title, source);
+          item.append(flag, detail);
+          findings.append(item);
+        }
+        if (!result.findings.length) summary.textContent += ' · No issues in this checklist';
+      } catch (failure) {
+        summary.textContent = 'Review not completed.';
+        error.textContent = failure instanceof Error ? failure.message : 'Could not read the CSV.';
+        error.hidden = false;
+      }
+    };
+    run.disabled = reset.disabled = false;
+    run.addEventListener('click', check);
+    reset.addEventListener('click', () => { field.value = SAMPLE_CSV; check(); });
+    field.addEventListener('input', () => { findings.replaceChildren(); summary.textContent = 'Export changed. Check it again.'; error.hidden = true; });
+  }
+</script>
+<style>
+  .review-board { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:clamp(20px,4vw,48px); padding:clamp(18px,4vw,36px); background:var(--panel); border:1px solid var(--line); border-radius:24px; }
+  label { font-weight:600; display:block; margin-bottom:.4rem; }
+  textarea { width:100%; min-height:180px; resize:vertical; margin:.7rem 0; padding:14px; font: .82rem/1.5 var(--mono); border:1px solid var(--input-border); border-radius:12px; background:var(--card); color:var(--ink); }
+  .actions { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+  .report-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem; }
+  .status { display:inline-block; font-size:.78rem; color:var(--ok); background:var(--oksoft); border-radius:999px; padding:.35rem .7rem; }
+  #review-summary { margin:.8rem 0; font-weight:600; }
+  #review-findings { list-style:none; margin:0; padding:0; max-height:360px; overflow:auto; }
+  #review-findings :global(li) { display:flex; align-items:flex-start; gap:.7rem; padding:.8rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  #review-findings :global(.flag) { font-size:.75rem; padding:.3rem .5rem; border-radius:8px; flex:none; }
+  #review-findings :global(.blocker) { color:var(--bad); background:var(--badsoft); }
+  #review-findings :global(.review) { color:var(--wait); background:var(--waitsoft); }
+  #review-error { color:var(--bad); margin-top:.7rem; }
+  .limit,.recipe { margin-top:1rem; }
+  .pilot { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:2rem; padding:clamp(20px,4vw,40px); border:1px solid var(--line); border-radius:24px; }
+  .pilot h2 { margin:.8rem 0; }
+  .pilot ul { padding-left:1.2rem; margin:1rem 0; }
+  .pilot .fine { margin-top:.6rem; }
+  @media(max-width:760px) {.review-board,.pilot {grid-template-columns:1fr;} }
+</style>

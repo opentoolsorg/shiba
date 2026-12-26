@@ -1,4 +1,3 @@
-import { routeAgentRequest } from "agents/routing";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as access from "../../src/access-jwt.js";
 import * as model from "../../src/coding-model.js";
@@ -13,7 +12,6 @@ import { TEST_ACCESS_AUD, verifiedAccessHeaders } from "../fixtures/access-ident
 
 vi.mock("agents/routing", () => ({
   getAgentByName: vi.fn(),
-  routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 vi.mock("../../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
@@ -25,7 +23,6 @@ const request = (path: string, init?: RequestInit) => new Request(origin + path,
 
 beforeEach(() => {
   model.resetCodingModelCheck();
-  vi.mocked(routeAgentRequest).mockClear();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -121,7 +118,6 @@ it("preserves the order of auth, policies, metadata, and the fallbacks it can re
     metadata: vi.spyOn(metadata, "handleMeta"),
     model: vi.spyOn(model, "ensureLiveCodingModel"),
     sandbox: vi.spyOn(sandbox, "proxyToSandbox"),
-    agent: vi.mocked(routeAgentRequest),
   };
   const order = () => Object.entries(spies)
     .flatMap(([name, spy]) => spy.mock.invocationCallOrder.map((index) => ({ name, index })))
@@ -140,7 +136,7 @@ it("preserves the order of auth, policies, metadata, and the fallbacks it can re
   clear();
   const miss = new Request("http://localhost/api/setup/not-a-route");
   expect((await worker.fetch(miss, noBindings)).status).toBe(404);
-  expect(order()).toEqual(["access", "authorized", "member", "employee", "metadata", "model", "sandbox", "agent"]);
+  expect(order()).toEqual(["access", "authorized", "member", "employee", "metadata", "model", "sandbox"]);
 
   clear();
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
