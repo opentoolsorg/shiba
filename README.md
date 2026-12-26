@@ -107,12 +107,12 @@ Prices and plan details are on [the pricing page](https://tryshiba.dev/pricing/)
 
 <table>
 <tr>
-<td width="62%"><img src="docs/readme/live-conversation.webp" alt="Shiba direct conversation with a drafted task and Review as work action"></td>
-<td width="38%"><img src="docs/readme/live-exact-approval.webp" alt="Shiba exact frozen approval showing workspace, requester, repository, runtime, provider, execution scope, expiry, and approve or reject actions"></td>
+<td width="62%"><img src="docs/readme/live-conversation.webp" alt="Shiba direct conversation with a drafted request and the Turn into task action"></td>
+<td width="38%"><img src="docs/readme/live-exact-approval.webp" alt="Shiba exact frozen approval showing the requester, repository, task, frozen input hash, model, expiry, and approve or reject actions"></td>
 </tr>
 <tr>
-<td><sub><b>Work starts as a draft.</b> A conversation can become reviewed work only after the person chooses it.</sub></td>
-<td><sub><b>Exact approval.</b> The reviewer sees the frozen task, target, runtime, provider, scope, expiry, and cost authority before deciding.</sub></td>
+<td><sub><b>Work starts as a draft.</b> A conversation becomes a task only when the person chooses Turn into task.</sub></td>
+<td><sub><b>Exact approval.</b> The reviewer sees the frozen task, target, input hash, model, and expiry before deciding.</sub></td>
 </tr>
 </table>
 
