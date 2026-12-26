@@ -5,6 +5,7 @@ import type { V1Principal } from "../v1-auth.js";
 import type { V1Context } from "./context.js";
 import { pageAfter, pageLimit } from "./paging.js";
 import { v1RunQueueBody } from "./run-intake.js";
+import { wordsUpTo } from "./text.js";
 
 /** Metadata only: never project durable artifact bodies or storage keys. */
 export function runDeliverableFields(run: DelegatedRun) {
@@ -111,10 +112,10 @@ export function activityPage(run: DelegatedRun, query: { limit?: string | undefi
 
 /** The body of a stop or a retry. */
 export const runActionSchema = z.looseObject({
-  clientOperationId: z.string().max(64).refine((id) => id.trim() !== "").optional(),
+  clientOperationId: wordsUpTo(64).optional(),
 });
 
-export const idempotencyKeySchema = z.string().max(128).refine((key) => key.trim() !== "").optional();
+export const idempotencyKeySchema = wordsUpTo(128).optional();
 
 /** The queue request that starts the same task again. */
 export function retryRequest(principal: V1Principal, threadId: string, run: DelegatedRun, key: string | undefined) {

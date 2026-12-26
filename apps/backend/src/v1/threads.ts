@@ -1,6 +1,7 @@
 import type { DelegatedRun } from "@shiba/shared";
 import { z } from "zod";
 import { runActivity, runMessages, runStatus } from "./runs.js";
+import { textUpTo } from "./text.js";
 
 const version = z.int().nonnegative().optional();
 const threadPatchSchema = z.strictObject({
@@ -11,7 +12,7 @@ const threadPatchSchema = z.strictObject({
   expectedArchiveVersion: version,
   expectedTitleVersion: version,
   expectedVersion: version,
-  clientOperationId: z.string().min(1).max(64).optional(),
+  clientOperationId: textUpTo(64).min(1).optional(),
 }).refine((patch) => patch.archived === undefined || patch.status === undefined || patch.archived === (patch.status === "archived"));
 
 /** What a PATCH asks for: `unsupported` needs a thread registry that does not exist. Null means an invalid body. */

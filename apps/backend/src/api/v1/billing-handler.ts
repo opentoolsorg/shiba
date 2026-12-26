@@ -43,6 +43,6 @@ export const BillingGroupLive = HttpApiBuilder.group(ShibaApiV1, "billing", (han
       if (runs instanceof Response) return relay(runs);
       const budget = yield* readPolicy();
       if (isResponse(budget)) return budget;
-      const policy = budget.policy ?? defaultUsageBudgetPolicy(env);
+      const { policy = defaultUsageBudgetPolicy(env) } = budget;
       return { ok: true as const, billing: billingSummary(runs, policy, Date.now(), resolveInstanceType(env.INSTANCE_TYPE)) };
     }))));

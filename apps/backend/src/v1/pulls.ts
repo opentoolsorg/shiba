@@ -2,8 +2,9 @@ import type { DelegatedRun } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "../env.js";
 import { fetchWithBackoff } from "../http-retry.js";
+import { textUpTo } from "./text.js";
 
-const operation = { clientOperationId: z.string().min(1).max(64).optional() };
+const operation = { clientOperationId: textUpTo(64).min(1).optional() };
 const pullRequestId = z.string().min(1).optional();
 
 export const pullActionSchema = z.looseObject(operation);
@@ -13,8 +14,8 @@ export const mergePullSchema = z.strictObject({
   ...operation, pullRequestId,
   expectedHeadSha: z.string().regex(/^[a-fA-F0-9]{40,64}$/),
   mergeMethod: z.enum(["merge", "squash", "rebase"]).optional(),
-  commitTitle: z.string().min(1).max(256).optional(),
-  commitMessage: z.string().max(65536).optional(),
+  commitTitle: textUpTo(256).min(1).optional(),
+  commitMessage: textUpTo(65536).optional(),
 });
 
 interface GitHubPull {
