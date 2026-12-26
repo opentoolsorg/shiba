@@ -119,7 +119,7 @@ export async function previewWorkspaceAction(env: Env, member: WorkspaceNativeMe
 
 /** Trusted server options are never accepted by the public HTTP action schema. */
 export async function requestWorkspaceAction(env: Env, member: WorkspaceNativeMember, connectionId: string, input: { employeeId: string; employeeVersion: number; actionId: string; arguments: Record<string, unknown>; requestId: string }, options: {
-  expectedBindingDigest?: string; founderContext?: FounderConnectorActionContext; resultAudience?: "requester-private"; expiresAt?: number; chatLevel?: WorkspaceChatLevel;
+  expectedBindingDigest?: string; founderContext?: FounderConnectorActionContext; resultAudience?: "requester-private"; expiresAt?: number; chatLevel?: WorkspaceChatLevel; chatRequestPrefixes?: readonly string[];
 } = {}) {
   const preview = await previewWorkspaceAction(env, member, connectionId, input, options);
   if (options.expectedBindingDigest && await hashToolArgs(preview.binding) !== options.expectedBindingDigest) throw new WorkspaceIntegrationError("workspace_action_context_changed", 403);
@@ -130,11 +130,13 @@ export async function requestWorkspaceAction(env: Env, member: WorkspaceNativeMe
   if (options.founderContext && (options.founderContext.requestId !== input.requestId || options.resultAudience !== "requester-private" || !options.expiresAt || options.expiresAt > options.founderContext.expiresAt)) throw new WorkspaceIntegrationError("workspace_action_context_changed", 403);
   const askBinding: ActionBinding = { ...preview.binding, chatLevel: "ask" };
   const askHash = options.chatLevel ? await hashToolArgs({ binding: askBinding, actionId: input.actionId, arguments: input.arguments }) : undefined;
-  if (askHash) {
-    // Adopt the original Ask receipt even if a manager has since enabled Auto. The original decision and authority stay bound to it.
+  if (askHash && options.chatRequestPrefixes?.length) {
+    // Adopt the original Ask receipt only from the trusted current conversation history.
+    // The original decision and authority stay bound to it, even after Auto is enabled.
     await env.AGENT_AUDIT.prepare(`UPDATE OR IGNORE workspace_app_approvals SET request_id=? WHERE id=(SELECT id FROM workspace_app_approvals
-      WHERE workspace_id=? AND requester_id=? AND input_hash=? AND status IN ('pending','approved') AND expires_at>? ORDER BY created_at DESC LIMIT 1)`)
-      .bind(input.requestId, member.workspaceId, member.userId, askHash, Date.now()).run();
+      WHERE workspace_id=? AND requester_id=? AND input_hash=? AND status IN ('pending','approved') AND expires_at>?
+        AND EXISTS(SELECT 1 FROM json_each(?) WHERE substr(request_id,1,length(value))=value) ORDER BY created_at DESC LIMIT 1)`)
+      .bind(input.requestId, member.workspaceId, member.userId, askHash, Date.now(), JSON.stringify(options.chatRequestPrefixes)).run();
   }
   const previous = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND request_id=?")
     .bind(member.workspaceId, member.userId, input.requestId).first<ActionRow>();
@@ -278,9 +280,19 @@ export async function readWorkspaceActionReceipt(env: Env, member: WorkspaceNati
   const found = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND request_id=?")
     .bind(member.workspaceId, member.userId, requestId).first<ActionRow>();
   if (!found) return null;
-  const source = actionGuard(JSON.parse(found.binding_json) as ActionBinding), actor = membershipSql(member);
-  const current = await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${source.sql} AND ${actor.sql}`).bind(...source.values, ...actor.values).first();
-  return { approvalId: found.id, status: found.status, autoLevel: runsOnAuto(JSON.parse(found.binding_json) as ActionBinding), expired: Date.now() >= found.expires_at, errorCode: found.error_code,
+  const binding = JSON.parse(found.binding_json) as ActionBinding;
+  let upstream = false;
+  // An upstream account can be revoked without rewriting local rows. No fresh
+  // proof means no cached content, but the receipt still fences repeat dispatch.
+  if (found.status === "completed" && found.result_json !== null) {
+    try {
+      const accounts = await getIntegrationProvider(env).listConnections({ userId: member.userId, workspaceId: member.workspaceId });
+      upstream = accounts.some((account) => account.id === binding.providerConnectionId && account.authorizationFingerprint === binding.fingerprint && account.executionReady === true);
+    } catch { /* No cached output without upstream consent. */ }
+  }
+  const source = actionGuard(binding), actor = membershipSql(member);
+  const current = upstream && await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${source.sql} AND ${actor.sql}`).bind(...source.values, ...actor.values).first();
+  return { approvalId: found.id, status: found.status, autoLevel: runsOnAuto(binding), expired: Date.now() >= found.expires_at, errorCode: found.error_code,
     ...(current && found.result_json ? { result: JSON.parse(found.result_json) as unknown } : {}) };
 }
 export async function listWorkspaceApprovals(env: Env, member: WorkspaceNativeMember) {

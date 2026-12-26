@@ -1,6 +1,6 @@
 import type { AppActionRule } from "@shiba/shared";
-import { useEffect, useState, type JSX } from "react";
-import { AppActionRules } from "../AppActionRules";
+import { useEffect, useRef, useState, type JSX } from "react";
+import { AppActionRules, parseAppActionRules } from "../AppActionRules";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection, type WorkspaceEmployeeAppGrant } from "@shiba/shared";
 import { pathForView } from "../../app-navigation";
 import { APP_STATE_COPY, APP_STATE_LABEL, personalAppAssignments, TEAM_GRANT_COPY, TEAM_GRANT_LABEL, type AppConnectionState } from "../../employee-app-assignments";
@@ -133,18 +133,22 @@ const APP_ACTIONS = "mcp:shiba:integrations.execute";
 type AppLevel = "ask" | "auto" | "off";
 const APP_LEVELS: Record<AppLevel, { label: string; detail: string }> = {
   ask: { label: "Ask", detail: "Each action waits for approval. For a shared team account, an owner or admin approves it on the Apps page. For a person's own account, that person approves it in Needs you." },
-  auto: { label: "Auto", detail: "Actions run at once, also with shared team accounts. The kinds that you choose below still wait for approval." },
+  auto: { label: "Auto", detail: "Eligible actions can run without separate approval, including on shared accounts. The kinds held below still ask first. Only a workspace owner or admin can enable Auto in a team." },
   off: { label: "Off", detail: "This employee cannot use connected apps." },
 };
 
 type AppActionsAnswer = Pick<McpPolicySnapshot, "levels" | "appRules">;
-interface AppActions { level: AppLevel; rules: readonly AppActionRule[] }
+interface AppActions { level: AppLevel; rules: readonly AppActionRule[]; allowedLevels: readonly AppLevel[] }
 
 /** The saved level, or an error. A guess here could hide that actions run without approval. */
 function appActionsFrom({ levels, appRules }: AppActionsAnswer): AppActions {
-  const level = levels?.find((item) => item.capabilityId === APP_ACTIONS)?.level;
+  const item = levels?.find((item) => item.capabilityId === APP_ACTIONS);
+  const level = item?.level;
   if (level !== "ask" && level !== "auto" && level !== "off") throw new Error("The app action level is missing.");
-  return { level, rules: appRules ?? [] };
+  // Old responses did not send allowedLevels. Current responses can forbid member-managers from enabling Auto.
+  const allowedLevels = item?.allowedLevels === undefined ? Object.keys(APP_LEVELS) as AppLevel[]
+    : Array.isArray(item.allowedLevels) ? item.allowedLevels.filter((candidate): candidate is AppLevel => candidate === "ask" || candidate === "auto" || candidate === "off") : [];
+  return { level, rules: appRules === undefined ? [] : parseAppActionRules(appRules), allowedLevels };
 }
 
 export interface TeamEmployeeAppLevelProps extends TeamEmployeeAppsProps {
@@ -159,29 +163,46 @@ export function TeamEmployeeAppLevel({ employeeId, workspaceId, canManage }: Tea
   const [loaded, setLoaded] = useState<Loaded<AppActions>>(null);
   const [change, setChange] = useState<{ key: string; state: "saving" | "saved" | "failed" } | null>(null);
   const [reload, setReload] = useState(0);
+  const readRequest = useRef<AbortController | null>(null);
+  const saveRequest = useRef<AbortController | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Scope changes invalidate an in-flight level save.
+  useEffect(() => () => { saveRequest.current?.abort(); saveRequest.current = null; }, [key]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` reads the saved level again.
   useEffect(() => {
+    if (saveRequest.current) return;
     const controller = new AbortController();
+    readRequest.current = controller;
+    const active = () => !controller.signal.aborted && readRequest.current === controller;
     void teamWorkspaceRequest<AppActionsAnswer>(`${endpoint}/policy`, { headers: teamWorkspaceHeaders(workspaceId), signal: controller.signal })
-      .then((body) => { if (!controller.signal.aborted) setLoaded({ key, value: appActionsFrom(body) }); })
-      .catch(() => { if (!controller.signal.aborted) setLoaded({ key, failed: true }); });
-    return () => controller.abort();
+      .then((body) => { if (active()) setLoaded({ key, value: appActionsFrom(body) }); })
+      .catch(() => { if (active()) setLoaded({ key, failed: true }); });
+    return () => { controller.abort(); if (readRequest.current === controller) readRequest.current = null; };
   }, [endpoint, workspaceId, key, reload]);
   const current = loaded?.key === key ? loaded : null;
   const status = change?.key === key ? change.state : null;
   const save = async (level: AppLevel) => {
-    if (status === "saving") return;
+    if (status === "saving" || saveRequest.current || !current || !("value" in current) || !current.value.allowedLevels.includes(level)) return;
+    readRequest.current?.abort();
+    readRequest.current = null;
+    const controller = new AbortController();
+    saveRequest.current = controller;
+    const active = () => !controller.signal.aborted && saveRequest.current === controller;
     setChange({ key, state: "saving" });
     try {
       const body = await teamWorkspaceRequest<AppActionsAnswer>(`${endpoint}/levels`, {
-        method: "PUT", headers: teamWorkspaceHeaders(workspaceId), body: JSON.stringify({ capabilityId: APP_ACTIONS, level }),
+        method: "PUT", headers: teamWorkspaceHeaders(workspaceId), signal: controller.signal, body: JSON.stringify({ capabilityId: APP_ACTIONS, level }),
       });
+      if (!active()) return;
       setLoaded({ key, value: appActionsFrom(body) });
       setChange({ key, state: "saved" });
     } catch {
-      setChange({ key, state: "failed" });
-      // The answer can get lost after the save, or another person changed the level. Show what is saved now.
-      setReload((count) => count + 1);
+      if (active()) {
+        setChange({ key, state: "failed" });
+        // The answer can get lost after the save, or another person changed the level. Show what is saved now.
+        setReload((count) => count + 1);
+      }
+    } finally {
+      if (active()) saveRequest.current = null;
     }
   };
   const heading = `app-actions-${employeeId}`;
@@ -196,7 +217,7 @@ export function TeamEmployeeAppLevel({ employeeId, workspaceId, canManage }: Tea
         <button type="button" className={ACTION} onClick={() => { setLoaded(null); setReload((count) => count + 1); }}>Try again</button>
       </div>
       : canManage ? <RadioGroupRoot aria-labelledby={heading} aria-busy={status === "saving"} value={current.value.level} onValueChange={(next) => { if (next) void save(next as AppLevel); }} className="flex-col">
-        {(Object.keys(APP_LEVELS) as AppLevel[]).map((level) => <RadioControl key={level} value={level}
+        {(Object.keys(APP_LEVELS) as AppLevel[]).map((level) => <RadioControl key={level} value={level} disabled={!current.value.allowedLevels.includes(level)}
           className="min-h-11 w-full gap-3 rounded-button border border-(--border-1) p-3 text-left text-xs hover:bg-(--card-hover)">
           <span className="grid size-4 shrink-0 place-items-center rounded-full border border-(--input-border)"><RadioDot /></span>
           <span className="min-w-0 flex-1"><span className="font-medium text-(--fg)">{APP_LEVELS[level].label}</span><span className={`mt-0.5 block ${MUTED}`}>{APP_LEVELS[level].detail}</span></span>
@@ -206,8 +227,12 @@ export function TeamEmployeeAppLevel({ employeeId, workspaceId, canManage }: Tea
         <p><span className="font-medium text-(--fg)">{APP_LEVELS[current.value.level].label}.</span> {APP_LEVELS[current.value.level].detail}</p>
         <p className={`mt-2 ${MUTED}`}>Only a person who can manage this employee can change this.</p>
       </div>}
-    {current && "value" in current && current.value.level === "auto" && current.value.rules.length ? <AppActionRules employeeId={employeeId} workspaceId={workspaceId}
-      rules={current.value.rules} canManage={canManage} onChange={(rules) => setLoaded({ key, value: { level: "auto", rules } })} /> : null}
+    {current && "value" in current && current.value.level === "auto" && current.value.rules.length ? <AppActionRules key={key} employeeId={employeeId} workspaceId={workspaceId}
+      rules={current.value.rules} canManage={canManage} onChange={(rules) => {
+        // A rule response must not restore Auto over a newer parent level change.
+        if (!saveRequest.current) setLoaded((previous) => previous?.key === key && "value" in previous && previous.value.level === "auto"
+          ? { key, value: { ...previous.value, rules } } : previous);
+      }} /> : null}
     {status === "failed" ? <p role="alert" className="text-xs text-(--danger-fg)">The change was not confirmed. Check the level and try again.</p>
       : status ? <p role="status" className={`text-xs ${MUTED}`}>{status === "saving" ? "Saving…" : "Saved."}</p> : null}
   </section>;

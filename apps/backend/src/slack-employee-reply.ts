@@ -14,6 +14,7 @@ import type { Env } from "./env.js";
 import { resolveEmployeeAccess } from "./governance/employee-access.js";
 import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
+import { isAccessConfigured } from "./request-auth.js";
 import { type EmployeeSurface, SURFACE_INTERRUPTED_TEXT, SURFACE_WORKING_TEXT, surfaceProfile, type SurfaceTurn } from "./employee-surface-inbox.js";
 import { approvalCard, waitingActions } from "./slack-employee-approvals.js";
 import { getSlackConnection, noteSlackChannel, noteSlackMessage, slackAppSecret, type SlackEmployeeConnectionRow } from "./slack-employee-store.js";
@@ -211,7 +212,7 @@ export async function prepareSlackTurn(
   // The person who shared their apps may have lost access since then.
   const toolActorId = row.tool_actor_id && await stillManages(env, row, row.tool_actor_id) ? row.tool_actor_id : null;
   // An app from before the approval buttons lacks the email permission, and its clicks reach nobody.
-  const approvals = toolActorId === null ? null : row.kind === "app" && author.email !== null ? "card" : "dashboard";
+  const approvals = toolActorId === null ? null : row.kind === "app" && author.email !== null && !isAccessConfigured(env) ? "card" : "dashboard";
   const name = author.name.replace(/[\r\n:]+/g, " ").trim().slice(0, 80) || "A Slack user";
   return {
     profile: surfaceProfile(row.org_id, agent),
@@ -224,13 +225,20 @@ export async function prepareSlackTurn(
     // message notifies people, and only a post can keep link previews off.
     async finish(sign, answer, { turn }) {
       for (const chunk of slackChunks(slackText(answer))) await target.post(chunk);
-      if (sign !== null) await target.remove(sign).catch(() => undefined);
-      if (approvals !== "card" || !turn) return;
-      const thread = { t: message.threadTs ?? (message.direct ? null : message.ts), d: message.direct };
-      for (const waiting of await waitingActions(env, row, turn)) {
-        const card = approvalCard(waiting, thread);
-        await target.post(card.text, card.blocks);
+      if (approvals === "card" && turn) {
+        try {
+          const thread = { t: message.threadTs ?? (message.direct ? null : message.ts), d: message.direct };
+          for (const waiting of await waitingActions(env, row, turn)) {
+            const card = approvalCard(waiting, thread);
+            await target.post(card.text, card.blocks);
+          }
+        } catch (error) {
+          log.warn("Slack approval cards unavailable", { error: redactSecrets(String(error)) });
+          await target.post("An approval card could not be posted. Review any waiting request in the dashboard, then write go on here.");
+        }
       }
+      // If approval delivery and fallback both fail, keep the sign for giveUp.
+      if (sign !== null) await target.remove(sign).catch(() => undefined);
     },
     giveUp: (sign, reason) => target.edit(sign, reason),
   };

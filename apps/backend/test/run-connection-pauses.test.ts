@@ -295,6 +295,31 @@ describe("connect links from chat", () => {
     } finally { fetch.mockRestore(); }
   });
 
+  it("returns the consumed Ask receipt when a pending connection pause is retried after enabling Auto", async () => {
+    const { env, employee } = await chatFixture();
+    integrations.ready = true;
+    const fetch = telegramFetch();
+    try {
+      const call = () => dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, CHAT);
+      const { approvalId } = await (await call()).json() as { approvalId: string };
+      authState.dashboard = true;
+      expect((await handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ employeeId: employee.id, approved: true }),
+      }), env))?.status).toBe(200);
+      integrations.ready = false;
+      fetch.mockClear();
+      const { text } = await pauseInChat(env, employee.id, fetch);
+      const { pauseId } = JSON.parse(text) as { pauseId: string };
+      integrations.ready = true;
+      const resume = () => resumeRunConnectionPause(env, { ownerId: OWNER, runId: CHAT, blockId: pauseId });
+      expect(await resume()).toMatchObject({ status: "completed" });
+      expect((await getUiBlock(env, OWNER, CHAT, pauseId))?.status).toBe("pending");
+      await setEmployeeToolLevel(env, { orgId: "self-hosted", employeeId: employee.id, capabilityId: "mcp:shiba:integrations.execute", level: "auto", setBy: OWNER });
+      expect(await resume()).toMatchObject({ status: "completed", replayed: true });
+      expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+    } finally { fetch.mockRestore(); }
+  });
+
   it.each([
     ["unknown", "outcome_unknown", "unknown_outcome", "GitHub is connected. The paused request may have gone through. Check the app before you ask for it again."],
     ["failed", undefined, "failed", "GitHub is connected. The paused request could not continue. Ask again here to start over."],

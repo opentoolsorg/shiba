@@ -29,6 +29,8 @@ export interface SharedApps {
   employeeVersion: number;
   level: WorkspaceChatLevel;
   rules: AppActionRules;
+  /** Trusted runtime history, never supplied by model arguments. */
+  executionIds?: readonly string[];
   apps: Array<{ connectionId: string; providerKey: string; discover: boolean; execute: boolean }>;
 }
 interface SharedAppsInput { orgId: string; employeeId: string; employeeVersion: number; actorId: string }
@@ -40,7 +42,7 @@ async function currentNativeMember(env: Env, orgId: string, actorId: string): Pr
 }
 
 /** The shared accounts that this person may use through this employee version. A list entry is not a permission: each use checks its grant again. */
-export async function resolveSharedApps(env: Env, input: SharedAppsInput): Promise<SharedApps | undefined> {
+export async function resolveSharedApps(env: Env, input: SharedAppsInput & { executionIds?: readonly string[] }): Promise<SharedApps | undefined> {
   const member = await currentNativeMember(env, input.orgId, input.actorId);
   if (!member) return undefined;
   await ensureWorkspaceIntegrationSchema(env);
@@ -55,7 +57,7 @@ export async function resolveSharedApps(env: Env, input: SharedAppsInput): Promi
     JOIN workspace_app_connections c ON c.id=g.connection_id AND c.workspace_id=g.workspace_id AND c.version=g.connection_version AND c.state='active'
     WHERE g.workspace_id=? AND g.employee_id=? AND g.employee_version=? AND g.actor_id=? AND g.actor_version=? AND g.state='active' ORDER BY c.provider_key LIMIT 50`)
     .bind(member.workspaceId, input.employeeId, input.employeeVersion, member.userId, member.version).all<{ id: string; provider_key: string; permissions_json: string }>();
-  return { member, employeeId: input.employeeId, employeeVersion: input.employeeVersion, level, rules: resolveAppActionRules(stored), apps: rows.results.map((row) => {
+  return { member, employeeId: input.employeeId, employeeVersion: input.employeeVersion, level, rules: resolveAppActionRules(stored), executionIds: input.executionIds, apps: rows.results.map((row) => {
     const permissions = JSON.parse(row.permissions_json) as string[];
     return { connectionId: row.id, providerKey: row.provider_key, discover: maySearch && permissions.includes("discover"), execute: permissions.includes("execute") };
   }) };
@@ -98,7 +100,8 @@ export async function callSharedApp(env: Env, shared: SharedApps, input: { provi
   try {
     signal?.throwIfAborted();
     const approvalId = await requestWorkspaceAction(env, shared.member, app.connectionId, { employeeId: shared.employeeId, employeeVersion: shared.employeeVersion,
-      actionId: input.actionId, arguments: input.arguments, requestId }, { chatLevel: level });
+      actionId: input.actionId, arguments: input.arguments, requestId }, { chatLevel: level,
+        chatRequestPrefixes: [...new Set([input.turnId, ...(shared.executionIds ?? [])])].map((id) => `${TURN_REQUEST_PREFIX}${id}:`) });
     const asked = await readWorkspaceActionReceipt(env, shared.member, requestId);
     if (asked?.status === "approved" || (asked?.autoLevel && asked.status === "pending")) await executeWorkspaceAction(env, shared.member, approvalId, signal, true);
   } catch (error) {
@@ -128,7 +131,8 @@ export async function waitingSharedAppCalls(env: Env, workspaceId: string, turnI
   await ensureWorkspaceIntegrationSchema(env);
   const prefix = `${TURN_REQUEST_PREFIX}${turnId}:`;
   const rows = await env.AGENT_AUDIT.prepare(`SELECT id,action_id,arguments_json FROM workspace_app_approvals
-    WHERE workspace_id=? AND substr(request_id,1,?)=? AND status='pending' AND expires_at>? ORDER BY created_at LIMIT ${MAX_APPROVED_CALLS}`)
+    WHERE workspace_id=? AND substr(request_id,1,?)=? AND status='pending' AND expires_at>?
+      AND json_extract(binding_json,'$.chatLevel')='ask' ORDER BY created_at LIMIT ${MAX_APPROVED_CALLS}`)
     .bind(workspaceId, prefix.length, prefix, Date.now()).all<{ id: string; action_id: string; arguments_json: string }>();
   return rows.results.map((row) => ({ id: row.id, action: row.action_id, args: JSON.parse(row.arguments_json) as Record<string, unknown> }));
 }

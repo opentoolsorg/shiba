@@ -8,7 +8,7 @@ export interface McpPolicySnapshot {
   externalCapabilities?: readonly { capabilityId: string; label: string; effect: "read" | "approval_required"; resourceArguments: readonly string[] }[];
   externalResourceArguments?: Readonly<Record<string, string>>;
   /** Why a granted tool is not offered now, keyed by capability id. A tool missing from it is disabled, removed or unknown. */
-  levels?: readonly { capabilityId: string; level: string }[];
+  levels?: readonly { capabilityId: string; level: string; allowedLevels?: readonly string[] }[];
   /** The kinds of app action that wait for a person on Auto. */
   appRules?: readonly AppActionRule[];
   externalGaps?: Readonly<Record<string, string>>;

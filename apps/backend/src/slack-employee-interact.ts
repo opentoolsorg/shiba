@@ -150,7 +150,7 @@ async function runClick(env: Env, row: SlackEmployeeConnectionRow, click: Click,
       connectionId: row.id, eventId: `approval:${pointer.id}`, userId: click.user.id, text: approved ? "I approved the action that waits. Go on with it now."
         : `I declined the action that waits. Do not do it. My reason: ${reason}`,
       ts: cardTs, threadTs: pointer.t, channelId: click.channel.id, direct: pointer.d, addressed: true,
-    }).catch((error: unknown) => {
+    }, true).catch((error: unknown) => {
       log.error("Slack approval not handed to the employee", redactSecrets(String(error)));
       result = approved ? `Approved, but ${name} did not get the news. Write "go on" to ${name} here.` : `Declined, but ${name} did not get your reason. Write it to ${name} here.`;
     });

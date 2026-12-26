@@ -123,13 +123,13 @@ export class EmployeeSurfaceInbox {
   }
 
   /** Accepts one message. A copy that arrives again is dropped. */
-  receive(surfaceName: string, raw: unknown, now = Date.now()): { accepted: boolean } {
+  receive(surfaceName: string, raw: unknown, now = Date.now()): { accepted: boolean; duplicate?: true } {
     const surface = this.surfaces[surfaceName];
     if (!surface) throw new Error("Unknown employee surface.");
     const message = surface.parse(raw);
     this.forgetOld(now);
     const key = `${surfaceName}:${surface.sourceId(message)}:${surface.eventId(message)}`;
-    if (this.host.exec("SELECT event_id FROM employee_surface_messages WHERE event_id = ?", key).length > 0) return { accepted: false };
+    if (this.host.exec("SELECT event_id FROM employee_surface_messages WHERE event_id = ?", key).length > 0) return { accepted: false, duplicate: true };
     const waiting = Number(this.host.exec("SELECT COUNT(*) AS n FROM employee_surface_messages WHERE state = 'open'")[0]?.n ?? 0);
     if (waiting >= MAX_WAITING) {
       this.host.background(() => surface.note(this.host.env(), message, "flood"));

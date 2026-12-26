@@ -53,7 +53,7 @@ import type { Env } from "../src/env.js";
 import { createCustomAgent, getCustomAgentById } from "../src/custom-agents-store.js";
 import { importEmployeeBundle, previewEmployeeBundle } from "../src/employee-bundles-store.js";
 import { setEmployeeToolLevel, type EmployeeToolLevel } from "../src/employee-tool-levels.js";
-import { DEFAULT_APP_ACTION_RULES, heldActionKind, importantActionKinds, isRepeatableAppRead } from "../src/app-action-rules.js";
+import { DEFAULT_APP_ACTION_RULES, appActionCatalogEffect, heldActionKind, importantActionKinds, isRepeatableAppRead } from "../src/app-action-rules.js";
 import { EMPLOYEE_TOOL_ACTIONS, dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { createEmployeeRunTools, resolveAppToolsEmployeeContext, resolveEmployeeRunToolContext } from "../src/employee-run-tools.js";
 import { createCustomApi } from "../src/custom-api-store.js";
@@ -937,6 +937,42 @@ describe("employee tool local workflow", () => {
       await runTurn(turn, read);
       expect(await runTurn(turn, read)).toMatchObject({ result: { structuredContent: { ok: true } } });
       expect(integrations.executeTool).toHaveBeenCalledTimes(2);
+    });
+
+    it("atomically claims overlapping exact Auto writes outside a turn and permits a new settled call", async () => {
+      const employeeId = await connector();
+      let release!: () => void, reached!: () => void;
+      const atProvider = new Promise<void>((resolve) => { reached = resolve; });
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      integrations.executeTool.mockImplementationOnce(async () => { reached(); await held; return { ok: true, status: "completed", output: { id: 1 } }; });
+      const call = () => handleEmployeeTools(callRequest(employeeId, "integrations.execute", appArgs), env_);
+      const first = call(), second = call();
+      await atProvider;
+      try {
+        const replay = await Promise.race([first, second]);
+        expect(await replay?.json()).toMatchObject({ result: { isError: true, _meta: { "com.shiba/invocation": { status: "in_progress", replayed: true } } } });
+        expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+      } finally { release(); }
+      await Promise.all([first, second]);
+      expect((await call())?.status).toBe(200);
+      expect(integrations.executeTool).toHaveBeenCalledTimes(2);
+    });
+
+    it("atomically claims an unsettled exact receipt across different runtime keys", async () => {
+      await connector();
+      const identity = { orgId: "self-hosted", principal: "agent-a", tool: "integrations.execute", argsHash: await hashToolArgs(appArgs), now: 1000, unsettledWriteSince: 0 };
+      const [first, second] = await Promise.all([beginCapabilityInvocation(env_, { ...identity, idempotencyKey: "employee-turn:one" }), beginCapabilityInvocation(env_, { ...identity, idempotencyKey: "employee-turn:two" })]);
+      expect([first.kind, second.kind].sort()).toEqual(["created", "replay"]);
+      if (first.kind !== "created" && first.kind !== "replay" || second.kind !== "created" && second.kind !== "replay") throw new Error("No receipt");
+      expect(first.receipt.invocationId).toBe(second.receipt.invocationId);
+      await finishCapabilityInvocation(env_, { invocationId: first.receipt.invocationId, status: "succeeded", now: 1100 });
+      expect((await beginCapabilityInvocation(env_, { ...identity, now: 1200, idempotencyKey: "employee-turn:three" })).kind).toBe("created");
+    });
+
+    it("describes approval depending on the arguments when a ticket can include a reply", () => {
+      expect(appActionCatalogEffect(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket")).toBe("depends_on_arguments");
+      expect(appActionCatalogEffect({ ...DEFAULT_APP_ACTION_RULES, free_form: "auto", message: "ask" }, "zendesk", "zendesk.update_ticket")).toBe("depends_on_arguments");
+      expect(appActionCatalogEffect(DEFAULT_APP_ACTION_RULES, "shopify", "shopify.create_refund")).toBe("approval_required");
     });
 
     it("does not send an app action again outside a turn while its outcome is unknown", async () => {

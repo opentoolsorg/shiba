@@ -128,12 +128,15 @@ async function handToEmployee(
   await queueForEmployee(env, row, payload);
 }
 
-export async function queueForEmployee(env: Env, row: SlackEmployeeConnectionRow, payload: SlackEmployeeMessage): Promise<void> {
+export async function queueForEmployee(env: Env, row: SlackEmployeeConnectionRow, payload: SlackEmployeeMessage, requireAdmission = false): Promise<void> {
   const response = await employeeRuntimeStub(env, row.org_id, row.employee_id).fetch(
     "https://internal/internal/employee-runtime/surfaces/slack",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
   );
   if (!response.ok) throw new Error(`Employee runtime refused a Slack message (${response.status}).`);
+  if (!requireAdmission) return;
+  const admission = await response.json().catch(() => null) as { accepted?: boolean; duplicate?: boolean } | null;
+  if (admission?.accepted !== true && admission?.duplicate !== true) throw new Error("Employee runtime did not admit the Slack message.");
 }
 
 export async function readSlackBody(request: Request): Promise<string | null> {

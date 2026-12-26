@@ -43,7 +43,7 @@ type Sent = { method: string; body: Record<string, unknown> & { text?: string; b
 /** Slack and the app connector over HTTP, kept in memory. */
 function network() {
   const sent: Sent[] = [], clicks: Array<Record<string, unknown>> = [];
-  const slack = { emails: { ...PEOPLE } as Record<string, string | undefined>, unconfirmed: new Set<string>(), guests: new Set<string>() };
+  const slack = { emails: { ...PEOPLE } as Record<string, string | undefined>, unconfirmed: new Set<string>(), guests: new Set<string>(), rejectCards: false };
   const store = composioFixture("shopify", { type: "object", properties: { orderId: { type: "string" }, amount: { type: "string" }, note: { type: "string" } } }, "create_refund");
   let clock = 1_800_000_100;
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -64,7 +64,9 @@ function network() {
       }
       case "conversations.info": return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), name: "support", is_ext_shared: false, is_private: false } });
       case "conversations.replies": return Response.json({ ok: true, messages: [] });
-      case "chat.postMessage": clock += 1; sent.push({ method, body }); return Response.json({ ok: true, channel: body.channel, ts: `${clock}.000100` });
+      case "chat.postMessage":
+        if (body.blocks && slack.rejectCards) return Response.json({ ok: false, error: "fixture_card_unavailable" });
+        clock += 1; sent.push({ method, body }); return Response.json({ ok: true, channel: body.channel, ts: `${clock}.000100` });
       case "chat.update": case "chat.delete": case "chat.postEphemeral": sent.push({ method, body }); return Response.json({ ok: true });
       default: throw new Error(`Unexpected Slack call: ${method}`);
     }
@@ -196,6 +198,45 @@ describe("approval buttons in an employee's own Slack app", { timeout: 30_000 },
     await f.click(approve, "employee_action_approve", "UOWNER");
     expect(f.clicks.at(-1)!.text).toContain("already decided");
     expect(f.store.effects).toHaveLength(1);
+  });
+
+  it("reports a saved approval honestly when the resume inbox is full", async () => {
+    const f = await fixture();
+    const { approve } = await f.review(await f.askRefund());
+    const namespace = f.env.EmployeeRuntime;
+    const originalGet = namespace.get.bind(namespace);
+    f.env.EmployeeRuntime = { ...namespace, get(id: Parameters<typeof originalGet>[0]) {
+      const stub = originalGet(id);
+      return { fetch: (url: string | Request, init?: RequestInit) => {
+        const payload = JSON.parse(String(init?.body ?? "{}")) as { eventId?: string };
+        return payload.eventId?.startsWith("approval:") ? Promise.resolve(Response.json({ accepted: false }, { status: 202 })) : stub.fetch(url, init);
+      } };
+    } } as unknown as typeof namespace;
+    await f.click(approve, "employee_action_approve", "UOWNER");
+    expect(f.status()).toEqual(["approved"]);
+    expect(f.clicks.at(-1)!.text).toContain('Write "go on"');
+    expect(f.store.effects).toHaveLength(0);
+  });
+
+  it("offers the dashboard instead of Slack cards when Access is configured", async () => {
+    const f = await fixture();
+    f.env.ACCESS_AUD = "fixture";
+    f.plan.push({ tool: { tool: "integrations.execute", args: { toolkitSlug: "shopify", toolSlug: "shopify.create_refund", arguments: REFUND } } }, { say: "It waits in the dashboard." });
+    await f.write("refund order 1001");
+    await vi.waitFor(() => expect(f.sent.some(({ body }) => body.text === "It waits in the dashboard.")).toBe(true), { timeout: 10_000 });
+    expect(f.status()).toEqual(["pending"]);
+    expect(f.cards()).toEqual([]);
+    expect(f.prompts.at(-1)).toContain("waits for approval in the dashboard");
+  });
+
+  it("posts a dashboard fallback when posting an approval card fails", async () => {
+    const f = await fixture();
+    f.slack.rejectCards = true;
+    f.plan.push({ tool: { tool: "integrations.execute", args: { toolkitSlug: "shopify", toolSlug: "shopify.create_refund", arguments: REFUND } } }, { say: "The refund waits." });
+    await f.write("refund order 1001");
+    await vi.waitFor(() => expect(f.sent.some(({ body }) => String(body.text).includes("An approval card could not be posted"))).toBe(true), { timeout: 10_000 });
+    expect(f.status()).toEqual(["pending"]);
+    expect(f.store.effects).toHaveLength(0);
   });
 
   it("does not run a declined refund", async () => {

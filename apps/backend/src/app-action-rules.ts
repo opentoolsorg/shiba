@@ -84,3 +84,11 @@ export function appRuleLevels(rules: AppActionRules): Record<string, "ask" | "au
 export function heldActionKind(rules: AppActionRules, toolkitSlug: string, toolSlug: string, args: unknown): ImportantActionReason | null {
   return importantActionKinds(toolkitSlug, toolSlug, args).find((kind) => rules[kind] === "ask") ?? null;
 }
+
+/** Catalog entries have no payload yet. Compare both possible reply-field cases
+ * so a ticket action with argument-dependent rules cannot claim it always runs or always waits. */
+export function appActionCatalogEffect(rules: AppActionRules, toolkitSlug: string, toolSlug: string): "runs_now" | "approval_required" | "depends_on_arguments" {
+  const plain = Boolean(heldActionKind(rules, toolkitSlug, toolSlug, null));
+  const withReply = Boolean(heldActionKind(rules, toolkitSlug, toolSlug, { comment: "" }));
+  return plain !== withReply ? "depends_on_arguments" : plain ? "approval_required" : "runs_now";
+}

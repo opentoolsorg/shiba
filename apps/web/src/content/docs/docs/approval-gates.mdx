@@ -17,7 +17,7 @@ A role or a set of instructions does not approve any action.
 | A pull request, and separately a merge | An answer in a group chat, when you mention an employee |
 | Each tool call that is set to **Ask** | An answer in Slack from an employee that was placed there |
 | Sending an email from a Shiba mailbox | A [job](/docs/jobs/), which starts when you press its button |
-| An [important action](#choose-what-waits-on-auto) in a connected app, such as a refund or a delete, until you turn off its approval | A tool call that is set to **Auto**. Other actions in a connected app start on **Auto** |
+| Connected-app actions start on **Ask**. An [important action](#choose-what-waits-on-auto) can still wait on **Auto**, depending on its rule. | An eligible tool call that is explicitly set to **Auto**. |
 
 Employees can ask each other a question without a card, unless you change that level. This gives no extra access and starts no run.
 
@@ -71,12 +71,12 @@ In your personal workspace, open **Agents**, then **What it may do**, and choose
 1. Open the employee, then **Setup**, then **Apps**. The same setting is in **Slack** when the employee is connected there.
 2. Under **App actions**, choose **Ask**, **Auto** or **Off**.
 
-Everyone who can see the employee can see this level. On **Ask**, a request for a person's own account shows in **Needs you** for that person. For a shared team account, an owner or admin decides on the Apps page.
+Everyone who can see the employee can see this level. Connected-app actions initially use **Ask**; granting an app does not turn on Auto. In a team workspace, only an owner or admin can enable Auto for app actions. On **Ask**, a request for a person's own account shows in **Needs you** for that person. For a shared team account, an owner or admin decides on the Apps page.
 
 | Level | What happens |
 | --- | --- |
 | **Ask** | A person approves the exact content of every call. This is the default for notes, tasks and other actions in Shiba that change something. |
-| **Auto** | The call runs without a card. This is the default for reads, for questions to other employees, and for actions in a connected app, also ones that change or send something. [Important actions](#choose-what-waits-on-auto) ask until you change that. Opening a web page in the employee's browser starts on **Ask**. |
+| **Auto** | The call runs without a card. This is the default for reads and questions to other employees. Connected-app actions require an explicit switch to **Auto** by an authorized person. [Important actions](#choose-what-waits-on-auto) on Auto ask by default unless their settings allow them to run. Opening a web page in the employee's browser starts on **Ask**. |
 | **Off** | The tool never runs, and the employee does not see it. |
 
 Two tools allow **Ask** or **Off** only: coding run requests, and sending email from a Shiba mailbox. A coding run request also needs a second approval before its sandbox starts.

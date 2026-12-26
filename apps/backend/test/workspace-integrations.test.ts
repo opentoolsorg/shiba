@@ -21,7 +21,7 @@ import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import { activateSlackApp, ensurePendingSlackApp, getSlackConnection } from "../src/slack-employee-store.js";
 import { waitingActions } from "../src/slack-employee-approvals.js";
 import { handleSlackEmployeeInteract } from "../src/slack-employee-interact.js";
-import { approvedSharedAppCalls, callSharedApp, resolveSharedApps } from "../src/workspace-shared-app-tools.js";
+import { approvedSharedAppCalls, callSharedApp, resolveSharedApps, waitingSharedAppCalls } from "../src/workspace-shared-app-tools.js";
 
 const actor = vi.hoisted(() => ({ email: "owner@example.test", native: true, accounts: {} as Record<string, string>, nativeReads: 0, afterNativeRead: undefined as (() => void) | undefined }));
 vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<typeof import("@shiba/auth/better-auth")>(),
@@ -943,11 +943,11 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     return { f, connection };
   };
   /** The tools of one employee turn, as the employee runtime builds them for this person. */
-  const turn = (f: Fixture, turnId: string, where: { workspaceId: string; employee: { id: string; version: number } } = { workspaceId: f.workspace.workspaceId, employee: f.employee }) => {
+  const turn = (f: Fixture, turnId: string, where: { workspaceId: string; employee: { id: string; version: number } } = { workspaceId: f.workspace.workspaceId, employee: f.employee }, executionIds: readonly string[] = []) => {
     const orgId = `team:${where.workspaceId}`, { id, version } = where.employee;
     const tools = createEmployeeRunTools(f.env, () => id, () => turnId, () => orgId, () => MEMBER, undefined, async () => {
       const context = await resolveEmployeeRunToolContext(f.env, id, orgId, MEMBER, turnId, true);
-      const sharedApps = await resolveSharedApps(f.env, { orgId, employeeId: id, employeeVersion: version, actorId: MEMBER });
+      const sharedApps = await resolveSharedApps(f.env, { orgId, employeeId: id, employeeVersion: version, actorId: MEMBER, executionIds });
       return context && { ...context, ...(sharedApps ? { sharedApps } : {}) };
     });
     const run = (name: string, input: unknown) => tools[name]!.execute!(input as never, { toolCallId: "call_1", messages: [] } as never) as Promise<unknown>;
@@ -1004,7 +1004,7 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     expect(rows(f)).toMatchObject([{ status: "approved", decision_id: ADMIN }]);
     expect(delivered).toEqual([expect.objectContaining({ eventId: `approval:${waiting!.id}`, userId: "UADMIN", threadTs: "1800000001.000100", channelId: "CSUPPORT" })]);
     expect(await approve("UOWNER")).toContain("already decided");
-    expect(await turn(f, `run_${"b".repeat(24)}`).call(refund)).toMatchObject({ ok: true });
+    expect(await turn(f, `run_${"b".repeat(24)}`, undefined, [turnId]).call(refund)).toMatchObject({ ok: true });
     expect(f.effects).toEqual([refund.args]);
   });
 
@@ -1034,8 +1034,8 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     expect(asked).toMatchObject({ status: "pending_approval" });
     expect((await decide(f, asked.approvalId!, true)).response.status).toBe(200);
     await setEmployeeToolLevel(f.env, { orgId: `team:${f.workspace.workspaceId}`, employeeId: f.employee.id, capabilityId: "mcp:shiba:integrations.execute:money", level: "auto", setBy: OWNER, previousLevel: "ask" });
-    expect(await turn(f, "run_2").call(refund)).toMatchObject({ status: "completed", approvalId: asked.approvalId });
-    expect(await turn(f, "run_2").call(refund)).toMatchObject({ status: "completed", approvalId: asked.approvalId });
+    expect(await turn(f, "run_2", undefined, ["run_1"]).call(refund)).toMatchObject({ status: "completed", approvalId: asked.approvalId });
+    expect(await turn(f, "run_2", undefined, ["run_1"]).call(refund)).toMatchObject({ status: "completed", approvalId: asked.approvalId });
     expect(rows(f)).toMatchObject([{ id: asked.approvalId, status: "completed", decision_id: ADMIN }]);
     expect(f.effects).toEqual([refund.args]);
   });
@@ -1044,9 +1044,35 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     const { f } = await shared(undefined, false);
     const asked = await turn(f, "run_1").call();
     await setLevel(f, "auto");
-    expect(await turn(f, "run_2").call()).toMatchObject({ status: "pending_approval", approvalId: asked.approvalId });
+    expect(await turn(f, "run_2", undefined, ["run_1"]).call()).toMatchObject({ status: "pending_approval", approvalId: asked.approvalId });
     expect(f.effects).toHaveLength(0);
     expect(rows(f)).toHaveLength(1);
+  });
+
+  it("never moves an approved receipt to an identical action in another conversation", async () => {
+    const { f } = await shared(undefined, false);
+    const a = await turn(f, "run_a").call();
+    expect((await decide(f, a.approvalId!, true)).response.status).toBe(200);
+    const b = await turn(f, "run_b").call();
+    expect(b).toMatchObject({ status: "pending_approval" });
+    expect(b.approvalId).not.toBe(a.approvalId);
+    const approved = (executionIds: string[]) => approvedSharedAppCalls(f.env, { orgId: `team:${f.workspace.workspaceId}`, employeeId: f.employee.id, employeeVersion: f.employee.version, actorId: MEMBER, executionIds });
+    expect(await approved(["run_a"])).toEqual([{ tool: "tool_call", input: ACTION }]);
+    expect(await approved(["run_b"])).toEqual([]);
+    expect(await turn(f, "run_a_next", undefined, ["run_a"]).call()).toMatchObject({ status: "completed", approvalId: a.approvalId });
+    expect(rows(f)).toMatchObject([{ id: a.approvalId, status: "completed" }, { id: b.approvalId, status: "pending" }]);
+    expect(f.effects).toHaveLength(1);
+  });
+
+  it("hides repeated receipt output after upstream revocation without sending another write", async () => {
+    const { f } = await shared();
+    f.respond({ note: "Private output" });
+    expect(await turn(f, "run_1").call()).toMatchObject({ status: "completed", output: { untrusted: expect.stringContaining("Private output") } });
+    f.accounts.splice(f.accounts.indexOf(f.sharedAccount()!), 1);
+    const replay = await turn(f, "run_1").call();
+    expect(replay).toMatchObject({ status: "completed", resultHidden: expect.any(String) });
+    expect(replay).not.toHaveProperty("output");
+    expect(f.effects).toHaveLength(1);
   });
 
   it("runs on Auto with the workspace account, and records that no person approved it", async () => {
@@ -1078,6 +1104,7 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     expect((await f.call(`/approvals/${approvalId}/execute`, "POST", {})).body.error).toBe("workspace_action_not_approved");
     expect(f.effects).toHaveLength(1);
     expect(rows(f)).toMatchObject([{ status: "pending", decision_id: null }]);
+    expect(await waitingSharedAppCalls(f.env, f.workspace.workspaceId, "run_1")).toEqual([]);
   });
 
   it("sends the same action once in a turn that restarts, and again in a new turn", async () => {
@@ -1124,15 +1151,15 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     expect(await turn(f, "run_1").search()).toMatchObject([{ source: "shared_app", effect: "approval_required" }]);
     const asked = await turn(f, "run_1").call();
     expect(asked).toMatchObject({ status: "pending_approval", message: expect.stringContaining("owner or admin must approve") });
-    expect(await turn(f, "run_2").call()).toMatchObject({ status: "pending_approval", approvalId: asked.approvalId });
+    expect(await turn(f, "run_2", undefined, ["run_1"]).call()).toMatchObject({ status: "pending_approval", approvalId: asked.approvalId });
     const approved = (executionIds: string[]) => approvedSharedAppCalls(f.env, { orgId: `team:${f.workspace.workspaceId}`, employeeId: f.employee.id, employeeVersion: f.employee.version, actorId: MEMBER, executionIds });
     expect(await approved(["run_2"])).toEqual([]);
     expect(f.effects).toHaveLength(0);
     expect((await decide(f, asked.approvalId!, true)).response.status).toBe(200);
     expect(await approved(["run_2"])).toEqual([{ tool: "tool_call", input: ACTION }]);
     expect(await approved(["run_of_another_conversation"])).toEqual([]);
-    expect(await turn(f, "run_3").call()).toMatchObject({ status: "completed", approvalId: asked.approvalId });
-    expect(await turn(f, "run_3").call()).toMatchObject({ status: "completed", approvalId: asked.approvalId });
+    expect(await turn(f, "run_3", undefined, ["run_1", "run_2"]).call()).toMatchObject({ status: "completed", approvalId: asked.approvalId });
+    expect(await turn(f, "run_3", undefined, ["run_1", "run_2"]).call()).toMatchObject({ status: "completed", approvalId: asked.approvalId });
     expect([f.effects.length, rows(f).length]).toEqual([1, 1]);
     expect(rows(f)[0]).toMatchObject({ decision_id: ADMIN });
     expect(await approved(["run_3"])).toEqual([]);
@@ -1148,8 +1175,8 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     actor.email = ADMIN;
     expect((await f.call("/approvals")).body.approvals).toMatchObject([{ id: asked.approvalId, canDecide: true, importantReason: "money" }]);
     expect((await decide(f, asked.approvalId!, true)).response.status).toBe(200);
-    expect(await turn(f, "run_2").call(refund)).toMatchObject({ status: "completed" });
-    await turn(f, "run_2").call(refund);
+    expect(await turn(f, "run_2", undefined, ["run_1"]).call(refund)).toMatchObject({ status: "completed" });
+    await turn(f, "run_2", undefined, ["run_1"]).call(refund);
     expect(f.effects).toEqual([refund.args]);
     expect(rows(f)).toMatchObject([{ decision_id: ADMIN }]);
   });
@@ -1209,12 +1236,16 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     "the grant is revoked": (f) => f.sqlite.prepare("UPDATE workspace_app_grants SET state='revoked',version=version+1").run(),
     "the connection generation changes": (f) => f.sqlite.prepare("UPDATE workspace_app_connections SET generation=generation+1").run(),
     "the employee changes": (f) => f.sqlite.prepare("UPDATE org_custom_agents SET version=version+1 WHERE id=?").run(f.employee.id),
-    "the level becomes Ask": (f) => f.sqlite.prepare("INSERT INTO employee_tool_levels(org_id,employee_id,capability_id,level,set_by,updated_at) VALUES(?,?,'mcp:shiba:integrations.execute','ask',?,1)").run(`team:${f.workspace.workspaceId}`, f.employee.id, OWNER),
+    "the level becomes Ask": (f) => {
+      const changed = f.sqlite.prepare("UPDATE employee_tool_levels SET level='ask',set_by=?,updated_at=1 WHERE org_id=? AND employee_id=? AND capability_id='mcp:shiba:integrations.execute'").run(OWNER, `team:${f.workspace.workspaceId}`, f.employee.id);
+      expect(changed.changes).toBe(1);
+    },
   };
   it.each(Object.keys(changes))("sends nothing on Auto when %s right before dispatch", async (change) => {
     const { f } = await shared();
     f.afterAccountRead(() => { changes[change]!(f); });
     expect(await turn(f, "run_1").call()).toMatchObject({ ok: false });
+    if (change === "the level becomes Ask") expect(f.sqlite.prepare("SELECT level FROM employee_tool_levels WHERE capability_id='mcp:shiba:integrations.execute'").get()).toEqual({ level: "ask" });
     expect(f.effects).toHaveLength(0);
     expect(rows(f)).toMatchObject([{ status: "failed", decision_id: null }]);
   });

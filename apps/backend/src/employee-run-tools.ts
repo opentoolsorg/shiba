@@ -32,7 +32,7 @@ import type { IntegrationAction } from "./integrations/contracts.js";
 import { ToolCatalog, TOOL_DESCRIBE_LIMIT, type ToolCatalogEntry, type ToolCatalogSource } from "./tool-catalog.js";
 import { callCustomApiAsEmployee, listCustomApiEmployeeActions, type CustomApiEmployeeAction } from "./custom-api-employee.js";
 import { isCustomApiToolName } from "./custom-api-store.js";
-import { appRuleLevels, heldActionKind, resolveAppActionRules } from "./app-action-rules.js";
+import { appRuleLevels, appActionCatalogEffect, resolveAppActionRules } from "./app-action-rules.js";
 import { callSharedApp, searchSharedApp, type SharedApps } from "./workspace-shared-app-tools.js";
 
 const ACTION_NAMES = Object.keys(EMPLOYEE_TOOL_ACTIONS) as Array<keyof typeof EMPLOYEE_TOOL_ACTIONS>;
@@ -422,7 +422,7 @@ export function employeeToolCatalogSources(
     name: action.id, source, summary: action.description ?? action.name,
     // A provider "read" label is advisory, so only the employee's level decides if an action asks first.
     effect: (source === "shared_app" ? context.sharedApps?.level : context.levels?.[executeId]) === "auto"
-      && !heldActionKind(source === "shared_app" && context.sharedApps ? context.sharedApps.rules : ownRules, action.service, action.id, null) ? "runs_now" : "approval_required",
+      ? appActionCatalogEffect(source === "shared_app" && context.sharedApps ? context.sharedApps.rules : ownRules, action.service, action.id) : "approval_required",
     keywords: `${action.service} ${action.name}`,
     ...(action.inputSchema ? { inputSchema: action.inputSchema } : {}),
   });
@@ -525,7 +525,7 @@ function createLazyCatalogTools(
   };
   return {
     tool_search: tool({
-      description: "Search the employee's connected tools by keyword. Returns up to 10 matches. If connector discovery reports pending approval, retry the same search with its returned readRequestId after approval. A replay receipt is not a result; omit the ID to request fresh discovery.",
+      description: "Search the employee's connected tools by keyword. Returns up to 10 matches. An effect depends_on_arguments means the call may run or require approval based on its actual payload. If connector discovery reports pending approval, retry the same search with its returned readRequestId after approval. A replay receipt is not a result; omit the ID to request fresh discovery.",
       inputSchema: z.object({ queries: z.array(z.string().min(1).max(100)).min(1).max(5), readRequestId: readRequestIdSchema }).strict(),
       execute: async ({ queries, readRequestId }, options) => {
         const current = await catalogFor(options, { operation: "search", ...(readRequestId ? { requestId: readRequestId } : {}) });

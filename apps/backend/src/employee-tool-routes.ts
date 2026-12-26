@@ -24,7 +24,6 @@ import { createToolRegistry, hashToolArgs, type ToolRegistry } from "./mcp-gatew
 import {
   EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX,
   claimEmployeeActionInvocation,
-  findUnsettledInvocation,
   getCapabilityInvocationByIdempotencyKey,
 } from "./capability-invocations.js";
 import { registerEmployeeTools } from "./mcp-tool-registration.js";
@@ -837,9 +836,11 @@ export async function dispatchEmployeeToolForPrincipal(
     const consumed = saved?.consumedAt !== undefined || saved?.consumedInvocationId !== undefined;
     // A consumed Ask action remains fenced after Auto is enabled. A read is
     // tied to its readRequestId; a personal app write is tied to the trusted
-    // runtime turn. The approval lookup above uses the exact execution context,
+    // runtime turn or to a run-bound connection pause. The approval lookup
+    // above uses the exact execution context,
     // so a different turn can still make a deliberately new request.
-    const sameTurnWrite = Boolean(constraint?.turnId && executionContextId === constraint.turnId) &&
+    const sameTurnWrite = Boolean(executionContextId && constraint?.turnId &&
+      (executionContextId === constraint.turnId || constraint.turnId.startsWith("pause:"))) &&
       toolName === "integrations.execute" && !isRepeatableAppRead(String(args.toolkitSlug), String(args.toolSlug));
     if (saved?.status === "approved" && (level === "ask" || (consumed ? Boolean(readRequestId) || sameTurnWrite : Date.now() < saved.expiresAt))) {
       if (!await nativeApprovalDecisionCurrent(env, saved)) return jsonError("employee_approval_authority_changed", 403);
@@ -909,11 +910,15 @@ export async function dispatchEmployeeToolForPrincipal(
     return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
   });
   const registeredDispatchRegistry = integrationRegistry ?? gmailRegistry ?? registry;
+  // Reads may repeat. Auto writes need an atomic unsettled-receipt claim,
+  // even for direct calls that have no runtime turn identity.
+  const autoWrite = !approval && toolName === "integrations.execute" && !isRepeatableAppRead(String(args.toolkitSlug), String(args.toolSlug));
   const guardedDispatchRegistry: Pick<ToolRegistry, "invoke"> = {
     invoke: async (name, toolArgs, callPrincipal, options) => {
       await beforeDispatch?.();
       await assertCurrentLevel();
-      return registeredDispatchRegistry.invoke(name, toolArgs, callPrincipal, options);
+      return registeredDispatchRegistry.invoke(name, toolArgs, callPrincipal, { ...options,
+        ...(autoWrite ? { unsettledWriteSince: Date.now() - APPROVAL_TTL_MS } : {}) });
     },
   };
   const approvedAction = approval;
@@ -936,13 +941,6 @@ export async function dispatchEmployeeToolForPrincipal(
       return employeeClaimFailure(claim.kind);
     },
   } : guardedDispatchRegistry;
-  // Reads may repeat. A write on Auto has no approval to stop a second send, so it needs its own fence.
-  const autoWrite = !approval && toolName === "integrations.execute" && !isRepeatableAppRead(String(args.toolkitSlug), String(args.toolSlug));
-  if (autoWrite) {
-    const unsettled = await findUnsettledInvocation(env, { orgId, principal: actorId, tool: toolName, argsHash: await hashToolArgs(args),
-      since: Date.now() - APPROVAL_TTL_MS });
-    if (unsettled) return Response.json({ ok: true, result: repeatedAppActionResult(unsettled) }, { headers: { "cache-control": "no-store" } });
-  }
   const result = await dispatchEmployeeTool({
     registry: dispatchRegistry, authority, selection, toolName, args, connection,
     connectionPolicy: policy, ...(approval ? { approval } : {}),

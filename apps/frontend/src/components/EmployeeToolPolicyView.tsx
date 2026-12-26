@@ -401,8 +401,9 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
                 <span>You approved this {level.recentApprovals} times in the last 14 days. Make it a standing approval?</span>
                 <button type="button" className={BUTTON} disabled={busy} onClick={() => void changeLevel(capability.id, "auto")}>Switch to Auto</button>
               </div> : null}
-              {capability.id === "integrations.execute" && level.level === "auto" && policy?.appRules?.length ? <AppActionRules key={employeeId} employeeId={employeeId}
-                rules={policy.appRules} canManage onChange={(appRules) => setPolicy((current) => current ? { ...current, appRules } : current)} /> : null}
+              {capability.id === "integrations.execute" && level.level === "auto" && policy?.appRules?.length ? <AppActionRules key={`${employeeId}:${actorId}`} employeeId={employeeId}
+                rules={policy.appRules} canManage onChange={(appRules) => setPolicy((current) => shown.current.employeeId === employeeId && shown.current.actorId === actorId
+                  && current?.levels?.some((item) => item.tool === "integrations.execute" && item.level === "auto") ? { ...current, appRules } : current)} /> : null}
             </div>;
           })()}
           {selected.includes(capability.id) ? capability.id.startsWith("integrations.") ? <div className="mt-3 space-y-2 text-xs text-(--muted-foreground-2)">

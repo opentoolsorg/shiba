@@ -68,7 +68,7 @@ It first writes “Working on it…”. Then it posts the answer and removes tha
 
 It answers from its instructions, its memory and the conversation. There is no approval card for each question.
 
-It has no connected apps in Slack until you select **Let it use my connected apps**. Every full member of the Slack workspace can then ask for actions with your accounts. The employee cannot read your Shiba files, notes or company brain facts from Slack. The employee can also change or send things in those apps, and **most actions need no approval**. Important actions, such as refunds and deletes, wait for approval until you change that setting. If its app actions are set to **Ask**, every action waits.
+It has no connected apps in Slack until you select **Let it use my connected apps**. Every full member of the Slack workspace can then ask for actions with your accounts. The employee cannot read your Shiba files, notes or company brain facts from Slack. The employee can also change or send things in those apps, subject to its App actions settings. Actions start on **Ask**, so every action waits. An authorized person must explicitly enable **Auto** (a workspace owner or admin in a team) before eligible actions can run without approval. Important actions, such as refunds and deletes, still wait by default on Auto unless their rules allow them to run.
 
 It does not start coding tasks from these conversations, and it cannot ask another employee for help there.
 
@@ -96,7 +96,7 @@ After **Approve**, the employee goes on in the same thread. The action runs once
 
 Other people can select the buttons, but they see only a refusal.
 
-**Your Slack email must be your Shiba email.** Shiba uses the email that Slack confirmed to find your account. The admins of your Slack workspace can control those emails. For a shared account, a workspace owner or admin of Shiba must also be the person who connected the Slack app.
+**Your Slack email must be your Shiba email.** Shiba uses the email that Slack confirmed to find your account. The admins of your Slack workspace can control those emails. For a shared account, the approver must be an authorized workspace owner or admin of Shiba. The Slack app must also have been connected by a person who is currently a workspace owner or admin; they need not be the same person.
 
 You can always approve in Shiba. After that, write to the employee again in the thread. Use Shiba in these cases:
 

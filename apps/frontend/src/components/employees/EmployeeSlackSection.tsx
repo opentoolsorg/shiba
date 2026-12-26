@@ -141,7 +141,7 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
         <input type="checkbox" className="mt-0.5 size-4" checked={connection.toolActorId !== null} disabled={busy} onChange={(event) => change(connection, { useMyApps: event.target.checked })} />
         <span>
           <span className="font-medium">{connection.toolActorId ? `Uses the connected apps of ${connection.toolActorId}` : `Let ${employeeName} use my connected apps`}</span>
-          <span className={`mt-1 block ${MUTED}`}>Every full member of this Slack workspace can then ask {employeeName} to read, change or send things with your accounts. Its App actions settings decide what waits for approval. At the start, refunds, deletes and other important actions wait, and the rest runs. {connection.kind === "app" ? "You get an approval card in the thread." : "You approve it in the dashboard."} Your files and notes in Shiba stay private.</span>
+          <span className={`mt-1 block ${MUTED}`}>Every full member of this Slack workspace can then ask {employeeName} to read, change or send things with your accounts. Its App actions settings decide what waits for approval. Actions start on Ask. Eligible actions can run without separate approval only after an authorized person explicitly enables Auto (a workspace owner or admin for a team). On Auto, refunds, deletes and other held kinds still wait by default. {connection.kind === "app" ? "You get an approval card in the thread." : "You approve it in the dashboard."} Your files and notes in Shiba stay private.</span>
         </span>
       </label></>}
       {connection.interactUrl && !archived ? <details className="text-xs"><summary className={MUTED}>No approval buttons in Slack?</summary>

@@ -81,7 +81,7 @@ Shiba no longer supports the OpenConnector service. An installation that still u
 
 ## What an employee still needs
 
-A connected account does not let an employee act. For each action, Shiba checks the account and the employee's access. After you give an employee an app, most of its actions run without approval. Refunds, deletes and other [important actions](/docs/approval-gates/#choose-what-waits-on-auto) ask until you change that setting. Set all of them to **Ask** in **What it may do** to approve each one first. This is the same with every service.
+A connected account does not let an employee act. For each action, Shiba checks the account and the employee's access. After you give an employee an app, its actions start on **Ask**. An authorized person must explicitly set app actions to **Auto** in **What it may do** (only a workspace owner or admin in a team) before eligible actions can run without approval. Refunds, deletes and other held [important actions](/docs/approval-gates/#choose-what-waits-on-auto) still wait by default on Auto. This is the same with every service.
 
 ## Related
 

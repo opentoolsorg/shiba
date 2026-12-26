@@ -45,7 +45,7 @@ If **Apps** says **This sign-in cannot use team apps**, sign in with a Shiba acc
 
 Repeat steps 5 to 7 for each employee and each member who needs the account. Nobody else gets access.
 
-With **Run actions**, the employee can change and send things with this account in chat, without approval. [Important actions](/docs/approval-gates/#choose-what-waits-on-auto), such as refunds and deletes, wait until you change that setting. To approve each action first, set its **App actions** to **Ask**. An owner or admin then decides on the Apps page.
+With **Run actions**, the employee can change and send things with this account in chat, subject to its **App actions** setting. Actions start on **Ask**; an owner or admin decides on the Apps page. Only a workspace owner or admin can explicitly enable Auto, when eligible actions can run without approval. [Important actions](/docs/approval-gates/#choose-what-waits-on-auto), such as refunds and deletes, still wait by default on Auto unless their rules allow them to run.
 
 [Work with your team](/docs/team-workspaces/#share-an-app-account-with-the-workspace) explains how to check a shared account, and when sharing pauses.
 
@@ -73,7 +73,7 @@ A task pauses when it needs an account that is not connected. The conversation s
 2. Check the employee's access. In your personal workspace, the card links to **What it may do**.
 3. Choose **Resume run**.
 
-After you choose **Resume run**, the action runs. It waits for your approval if the employee is set to **Ask**, or if the action is important, such as a refund. A result that Shiba already recorded does not run twice.
+After you choose **Resume run**, the action follows the employee's current settings. It waits for approval on **Ask**, and important actions such as refunds wait by default on **Auto**, unless their rules allow them to run. A result that Shiba already recorded does not run twice.
 
 In Slack, Teams, Discord and Telegram, the task stops without this card. Your administrator can set `SHIBA_CONNECT_FROM_CHAT=1`. Shiba then posts a private link in the thread. The link works once, for one person, for 24 hours.
 

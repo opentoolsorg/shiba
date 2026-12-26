@@ -12,8 +12,8 @@ export interface ToolCatalogEntry {
   name: string;
   source: ToolCatalogSourceId;
   summary: string;
-  /** "approval_required" means the call queues an exact-payload approval instead of running. "runs_now" may change data and does not ask. */
-  effect: "read" | "runs_now" | "approval_required";
+  /** "approval_required" means the call queues an exact-payload approval instead of running. "runs_now" may change data and does not ask. "depends_on_arguments" means it may do either under the current policy. */
+  effect: "read" | "runs_now" | "approval_required" | "depends_on_arguments";
   resourceArgument?: string;
   resources?: string[];
   inputSchema?: Record<string, unknown>;

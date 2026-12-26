@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PersonalEmployeeApps, TeamEmployeeAppLevel, TeamEmployeeApps } from "./EmployeeAppAssignments";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -173,7 +173,7 @@ describe("TeamEmployeeAppLevel", () => {
     const money = await screen.findByRole("switch", { name: "Ask first: Money" });
     expect(money.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("switch", { name: "Ask first: Delete and cancel" }).matches(":disabled,[aria-disabled=true]")).toBe(true);
-    expect(screen.getByText(/Only a workspace owner or admin/)).toBeTruthy();
+    expect(screen.getByText("Only a workspace owner or admin can turn off the approvals that are on by default.")).toBeTruthy();
     fireEvent.click(money);
     await waitFor(() => expect(money.getAttribute("aria-checked")).toBe("false"));
     expect(JSON.parse(String(fetchMock.mock.calls[1]![1]!.body))).toEqual({ capabilityId: "mcp:shiba:integrations.execute:money", level: "auto" });
@@ -181,6 +181,72 @@ describe("TeamEmployeeAppLevel", () => {
     fireEvent.click(money);
     expect((await screen.findByRole("alert")).textContent).toContain("The change was not confirmed");
     expect(money.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it.each([true, false])("only offers Auto when the current policy allows it (owner: %s)", async (owner) => {
+    const fetchMock = stub(Response.json({ ok: true, levels: [{ capabilityId: "mcp:shiba:integrations.execute", level: "ask", allowedLevels: owner ? ["ask", "auto", "off"] : ["ask", "off"] }] }), levels("auto"));
+    show();
+    const auto = await screen.findByRole("radio", { name: /^Auto/ });
+    expect(auto.matches(":disabled,[aria-disabled=true]")).toBe(!owner);
+    if (owner) {
+      fireEvent.click(auto);
+      await screen.findByText("Saved.");
+      expect(await checked()).toContain("Auto");
+    } else {
+      expect(await checked()).toContain("Ask");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("does not crash or adopt a malformed rule save or recovery response", async () => {
+    const rules = { appRules: [{ kind: "money", level: "ask", locked: false }] };
+    const fetchMock = stub(Response.json({ ok: true, levels: [{ capabilityId: "mcp:shiba:integrations.execute", level: "auto" }], ...rules }),
+      new Response('{"appRules":[', { status: 200 }), Response.json({ appRules: [{ kind: "money", level: "invalid", locked: false }] }));
+    show();
+    const money = await screen.findByRole("switch", { name: "Ask first: Money" });
+    fireEvent.click(money);
+    await screen.findByText(/change was not confirmed/);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(money.getAttribute("aria-checked")).toBe("true");
+    expect(await checked()).toContain("Auto");
+  });
+
+  it("does not let a delayed recovery read overwrite a newer saved Off level", async () => {
+    let release!: (value: Response) => void;
+    const stale = new Promise<Response>((resolve) => { release = resolve; });
+    const replies = [Promise.resolve(levels("auto")), Promise.resolve(Response.json({ error: "failed" }, { status: 409 })), stale, Promise.resolve(levels("off"))];
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => replies.shift() ?? new Response("no", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    show();
+    fireEvent.click(await screen.findByRole("radio", { name: /^Ask/ }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    fireEvent.click(screen.getByRole("radio", { name: /^Off/ }));
+    await screen.findByText("Saved.");
+    expect(await checked()).toContain("Off");
+    expect(fetchMock.mock.calls[2]?.[1]?.signal?.aborted).toBe(true);
+    await act(async () => { release(levels("auto")); await stale; });
+    expect(await checked()).toContain("Off");
+  });
+
+  it.each(["save", "recovery"])("ignores a delayed rule %s response after switching to Off", async (stage) => {
+    const rules = { appRules: [{ kind: "money", level: "ask", locked: false }] };
+    const auto = Response.json({ ok: true, levels: [{ capabilityId: "mcp:shiba:integrations.execute", level: "auto" }], ...rules });
+    let release!: (value: Response) => void;
+    const stale = new Promise<Response>((resolve) => { release = resolve; });
+    const replies = [Promise.resolve(auto), ...(stage === "recovery" ? [Promise.resolve(Response.json({ error: "failed" }, { status: 409 }))] : []), stale, Promise.resolve(levels("off"))];
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => replies.shift() ?? new Response("no", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    show();
+    fireEvent.click(await screen.findByRole("switch", { name: "Ask first: Money" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(stage === "save" ? 2 : 3));
+    fireEvent.click(screen.getByRole("radio", { name: /^Off/ }));
+    await screen.findByText("Saved.");
+    expect(await checked()).toContain("Off");
+    await waitFor(() => expect(fetchMock.mock.calls[stage === "save" ? 1 : 2]?.[1]?.signal?.aborted).toBe(true));
+    await act(async () => { release(Response.json(rules)); await stale; });
+    expect(await checked()).toContain("Off");
+    expect(screen.queryByRole("switch", { name: "Ask first: Money" })).toBeNull();
   });
 
   it("only shows the level to a person who cannot manage the employee", async () => {

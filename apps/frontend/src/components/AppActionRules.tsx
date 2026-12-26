@@ -1,5 +1,5 @@
-import { type AppActionRule, IMPORTANT_ACTION_LABELS, type ImportantActionReason } from "@shiba/shared";
-import { type JSX, useId, useState } from "react";
+import { type AppActionRule, IMPORTANT_ACTION_LABELS, importantActionReasonSchema, type ImportantActionReason } from "@shiba/shared";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 
@@ -21,6 +21,20 @@ export interface AppActionRulesProps {
   onChange: (rules: AppActionRule[]) => void;
 }
 
+/** A malformed success body is not confirmation of a policy change. */
+export function parseAppActionRules(value: unknown): AppActionRule[] {
+  if (!Array.isArray(value)) throw new Error("App action rules are missing.");
+  const seen = new Set<ImportantActionReason>();
+  return value.map((item) => {
+    const kind = importantActionReasonSchema.safeParse(item?.kind);
+    if (!kind.success || seen.has(kind.data) || (item?.level !== "ask" && item?.level !== "auto") || typeof item?.locked !== "boolean") {
+      throw new Error("App action rules are invalid.");
+    }
+    seen.add(kind.data);
+    return { kind: kind.data, level: item.level, locked: item.locked };
+  });
+}
+
 /** On Auto, the kinds of app action that still wait for a person. The Worker checks each change and each action again. */
 export function AppActionRules({ employeeId, workspaceId, rules, canManage, onChange }: AppActionRulesProps): JSX.Element {
   const id = useId();
@@ -28,28 +42,49 @@ export function AppActionRules({ employeeId, workspaceId, rules, canManage, onCh
   const [failed, setFailed] = useState(false);
   const endpoint = `/api/employee-tools/${encodeURIComponent(employeeId)}`;
   const headers = teamWorkspaceHeaders(workspaceId);
+  const pending = useRef<AbortController | null>(null);
+  // A response for a prior employee, workspace, or unmounted Auto panel must not update its parent.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope change invalidates the pending rule save.
+  useEffect(() => () => {
+    pending.current?.abort();
+    pending.current = null;
+  }, [employeeId, workspaceId]);
   const save = async (kind: ImportantActionReason, ask: boolean) => {
-    if (saving) return;
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const active = () => !controller.signal.aborted && pending.current === controller;
+    const verifiedRules = (value: unknown) => {
+      const current = parseAppActionRules(value);
+      if (rules.some((rule) => !current.some(({ kind }) => kind === rule.kind))) throw new Error("App action rules are incomplete.");
+      return current;
+    };
     setSaving(true);
     setFailed(false);
     try {
-      const body = await teamWorkspaceRequest<{ appRules: AppActionRule[] }>(`${endpoint}/levels`, {
-        method: "PUT", headers, body: JSON.stringify({ capabilityId: `mcp:shiba:integrations.execute:${kind}`, level: ask ? "ask" : "auto" }),
+      const body = await teamWorkspaceRequest<{ appRules?: unknown }>(`${endpoint}/levels`, {
+        method: "PUT", headers, signal: controller.signal, body: JSON.stringify({ capabilityId: `mcp:shiba:integrations.execute:${kind}`, level: ask ? "ask" : "auto" }),
       });
-      onChange(body.appRules);
+      if (active()) onChange(verifiedRules(body.appRules));
     } catch {
+      if (!active()) return;
       setFailed(true);
-      // The answer can get lost after the save. Show what is saved now.
-      const current = await teamWorkspaceRequest<{ appRules?: AppActionRule[] }>(`${endpoint}/policy`, { headers }).catch(() => null);
-      if (current?.appRules) onChange(current.appRules);
+      // The answer can get lost after the save. Show only a verified recovery response.
+      try {
+        const current = await teamWorkspaceRequest<{ appRules?: unknown }>(`${endpoint}/policy`, { headers, signal: controller.signal });
+        if (active()) onChange(verifiedRules(current.appRules));
+      } catch { /* Keep the last confirmed rules and show the unconfirmed error. */ }
     } finally {
-      setSaving(false);
+      if (active()) {
+        pending.current = null;
+        setSaving(false);
+      }
     }
   };
   return <div role="group" aria-labelledby={`${id}-title`} aria-busy={saving} className="flex flex-col gap-2 text-xs">
     <div>
       <p id={`${id}-title`} className="font-medium text-(--fg)">Ask a person first for</p>
-      <p className={MUTED}>These wait for approval, even on Auto. Shiba finds them by the name of the action, so it can miss an unusual one.</p>
+      <p className={MUTED}>These wait for approval, even on Auto. Shiba checks the action name and input; unclassified changes ask by default. For the most control, choose Ask for App actions.</p>
     </div>
     <ul className="flex flex-col divide-y divide-(--border-1) rounded-button border border-(--border-1)">
       {rules.map(({ kind, level, locked }) => {

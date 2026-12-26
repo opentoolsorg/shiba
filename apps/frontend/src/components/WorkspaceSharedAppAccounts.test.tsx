@@ -90,6 +90,22 @@ describe("workspace-shared app fixture flows", () => {
     expect(screen.getByRole("region", { name: "Workspace app setup unavailable" })).toBeTruthy();
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("describes Auto as policy, not proof an action ran, and only pending Ask requests require approval", async () => {
+    const approval = { id: "ask", requesterId: member, employeeId: "employee-finance", employeeVersion: 3, employeeName: "Finance", connectionId: "shared-hubspot", connectionVersion: 2, actionId: "fixture.refund_ask", arguments: {}, inputHash: "f".repeat(64), status: "pending", expiresAt: Date.now() + 60_000, canDecide: true, canExecute: false, result: null, error: null, importantReason: "money" };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/custom-agents") return Response.json({ agents: [] });
+      return Response.json({ ok: true, workspaceId: workspaceA, approvals: [approval,
+        { ...approval, id: "auto-pending", actionId: "fixture.refund_auto_pending", autoLevel: true, canDecide: false },
+        { ...approval, id: "auto-completed", actionId: "fixture.refund_auto_completed", autoLevel: true, canDecide: false, status: "completed" },
+      ] });
+    }));
+    render(<WorkspaceAppActions workspaceId={workspaceA} actorId={owner} canManage connections={[account() as unknown as import("@shiba/shared").WorkspaceIntegrationConnection]} isCurrent={() => true} onAccessLost={vi.fn()} />);
+    expect(await screen.findByText("fixture.refund_ask")).toBeTruthy();
+    expect(screen.getAllByText(/A person must approve it/)).toHaveLength(1);
+    expect(screen.getAllByText(/Auto; no separate human approval required/)).toHaveLength(2);
+    expect(screen.queryByText(/ran on Auto/)).toBeNull();
+  });
+
   it("blocks every approved action on an account after response loss until a verified terminal receipt", async () => {
     let completed = false;
     const approval = { id: "approval-one", requesterId: member, employeeId: "employee-finance", employeeVersion: 3, employeeName: "Finance", connectionId: "shared-hubspot", connectionVersion: 2, actionId: "fixture.create_note", arguments: {}, inputHash: "f".repeat(64), status: "approved", expiresAt: Date.now() + 60_000, canDecide: false, canExecute: true, result: null, error: null };

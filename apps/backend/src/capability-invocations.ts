@@ -32,6 +32,8 @@ export interface BeginInvocationInput {
   tool: string;
   argsHash: string;
   idempotencyKey?: string;
+  /** Internal Auto-write fence. Do not claim while an exact recent write has an unsettled outcome. */
+  unsettledWriteSince?: number;
   now?: number;
 }
 
@@ -95,6 +97,28 @@ export async function beginCapabilityInvocation(
   const now = input.now ?? Date.now();
   const invocationId = `inv-${randomHex(16)}`;
   try {
+    if (input.unsettledWriteSince !== undefined) {
+      if (!Number.isFinite(input.unsettledWriteSince) || input.unsettledWriteSince > now) return { kind: "failed" };
+      const unsettled = "created_at >= ? AND org_id = ? AND principal = ? AND tool = ? AND args_hash = ? AND status IN ('unknown_outcome', 'dispatching')";
+      const identity = [input.unsettledWriteSince, input.orgId, input.principal, input.tool, input.argsHash];
+      // Both statements execute in one D1 transaction. A second caller can never
+      // observe no unsettled row and insert another receipt before this claim.
+      const [, observed] = await env.AGENT_AUDIT.batch<StoredInvocation>([
+        env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO capability_invocations
+          (invocation_id, org_id, principal, tool, args_hash, idempotency_key, status, created_at, updated_at)
+          SELECT ?, ?, ?, ?, ?, ?, 'dispatching', ?, ? WHERE NOT EXISTS (SELECT 1 FROM capability_invocations WHERE ${unsettled})`)
+          .bind(invocationId, input.orgId, input.principal, input.tool, input.argsHash, input.idempotencyKey ?? null, now, now, ...identity),
+        env.AGENT_AUDIT.prepare(`SELECT invocation_id, created_at, updated_at, principal, tool, args_hash, status, approval_id, error_code
+          FROM capability_invocations WHERE org_id=? AND principal=? AND (idempotency_key=? OR invocation_id=? OR (${unsettled}))
+          ORDER BY CASE WHEN idempotency_key=? THEN 0 WHEN invocation_id=? THEN 1 ELSE 2 END, created_at DESC LIMIT 1`)
+          .bind(input.orgId, input.principal, input.idempotencyKey ?? null, invocationId, ...identity, input.idempotencyKey ?? null, invocationId),
+      ]);
+      const row = observed?.results?.[0];
+      if (!row) return { kind: "failed" };
+      if (row.tool !== input.tool || row.args_hash !== input.argsHash) return { kind: "payload_conflict" };
+      const created = row.invocation_id === invocationId;
+      return { kind: created ? "created" : "replay", receipt: receipt(row, now, !created) };
+    }
     const inserted = await env.AGENT_AUDIT.prepare(
       `INSERT OR IGNORE INTO capability_invocations
        (invocation_id, org_id, principal, tool, args_hash, idempotency_key, status, created_at, updated_at)
@@ -120,19 +144,6 @@ export async function beginCapabilityInvocation(
   } catch {
     return { kind: "failed" };
   }
-}
-
-/** The newest recent call with these exact arguments whose outcome nobody knows yet, or null. */
-export async function findUnsettledInvocation(
-  env: CapabilityInvocationEnv,
-  input: { orgId: string; principal: string; tool: string; argsHash: string; since: number },
-): Promise<CapabilityInvocationReceipt | null> {
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT invocation_id, created_at, updated_at, principal, tool, args_hash, status, approval_id, error_code
-     FROM capability_invocations WHERE created_at >= ? AND org_id = ? AND principal = ? AND tool = ? AND args_hash = ?
-       AND status IN ('unknown_outcome', 'dispatching') ORDER BY created_at DESC LIMIT 1`,
-  ).bind(input.since, input.orgId, input.principal, input.tool, input.argsHash).first<StoredInvocation>();
-  return row ? receipt(row) : null;
 }
 
 /** Read the durable fence for one employee approval without invoking a tool. */

@@ -97,8 +97,8 @@ The employee's level for `integrations.execute` decides what happens:
 
 | Level | Result |
 | --- | --- |
-| Auto (default) | The action runs at once. A kind that the employee holds, such as money or delete, follows the Ask row. See [employee tool policy](employee-tool-policy.md). |
-| Ask | Shiba creates a request on the Apps page. A manager decides. The member writes again, and the employee runs it. |
+| Auto (explicit owner/admin opt-in) | An eligible action runs at once. A kind that the employee holds, such as money or delete, follows the Ask row. See [employee tool policy](employee-tool-policy.md). |
+| Ask (default) | Shiba creates a request on the Apps page. A manager decides. The member writes again in the same conversation, and the employee continues only that approved action if its current authority still holds. |
 | Off | The employee does not see the account. An approved chat request stops too. |
 
 Each request uses the same code as the manual page. The member, both managers, the
@@ -108,11 +108,10 @@ again right before the app is called.
 **Record.** Each request is a row in `workspace_app_approvals`. `binding_json` holds
 `chatLevel`: `auto` or `ask`. An Auto row has no `decision_id`, because no person
 approved it. The approvals response marks it with `autoLevel: true`, and nobody can
-decide it. The Apps page says that it ran on Auto.
+decide it. The Apps page labels the policy as Auto; the separate receipt status says whether it ran.
 
 **Writes run once per turn.** The request id is `employee-turn:<turn>:<hash of action
-and arguments>`. A turn that repeats the same write gets the saved outcome. A failed
-or unknown outcome comes back as an error with guidance. On Auto, an action with a
+and arguments>`. A turn that repeats the same write gets the recorded receipt status without dispatching again. Cached result content is only returned while the current upstream account and local grant still verify; otherwise protected content is withheld. A failed or unknown outcome comes back as an error with guidance. On Auto, an action with a
 clear read name, such as `list` or `get`, may repeat in one turn. A name that is not
 clear counts as a write. The name never decides on an approval. An unknown outcome
 blocks the account as described above, also after a read. Two actions on one account
