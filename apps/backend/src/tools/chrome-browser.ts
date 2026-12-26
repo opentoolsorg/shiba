@@ -46,6 +46,7 @@ type StatusResponse = {
 
 /** Longer than one action may wait in the queue, so the queue normally answers first. */
 const RESULT_TIMEOUT = "125 seconds";
+const ENQUEUE_TIMEOUT_MS = 5_000;
 
 /**
  * Queues one action for the dashboard bridge and waits for the result of the extension. An interrupt
@@ -70,9 +71,12 @@ export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* 
     // Do not log provider-controlled error messages or raw input.
     Effect.catch(() => Effect.sync(() => log.warn("chrome_browser.cancel_failed", { commandId }))),
   );
-  // Wait for enqueue to settle before cancelling: a stop during enqueue must not race ahead of it.
-  return yield* Effect.uninterruptibleMask((restore) => Effect.gen(function* () {
-    yield* tryRunPromise(() => browserCommand(env, key, { kind: "chrome-enqueue", ...base, input, commandId }));
+  // A caller id plus relay cancellation tombstone make the enqueue safely interruptible.
+  // A deadline also rejects late requests after the tombstone's finite retention.
+  const enqueueDeadlineAt = Date.now() + ENQUEUE_TIMEOUT_MS;
+  return yield* Effect.gen(function* () {
+    yield* tryRunPromise(() => browserCommand(env, key, { kind: "chrome-enqueue", ...base, input, commandId, enqueueDeadlineAt }))
+      .pipe(Effect.timeout(ENQUEUE_TIMEOUT_MS));
     const result = Effect.gen(function* () {
       for (;;) {
         const status = yield* tryRunPromise(() => browserCommand<StatusResponse>(env, key, { kind: "chrome-status", ...base, commandId }));
@@ -83,13 +87,13 @@ export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* 
         yield* Effect.sleep("350 millis");
       }
     });
-    return yield* restore(result.pipe(Effect.timeoutOrElse({
+    return yield* result.pipe(Effect.timeoutOrElse({
       duration: RESULT_TIMEOUT,
       orElse: () => Effect.succeed<ChromeBrowserResult>({
         ok: false, action: input.action, approval: "required", error: "Waiting for the person to approve or connect the Chrome browser extension.",
       }),
-    })));
-  }).pipe(Effect.onError(() => cancel)));
+    }));
+  }).pipe(Effect.onError(() => cancel));
 });
 
 /** Runs one Chrome action for a chat. `signal` is the stop of that chat. */

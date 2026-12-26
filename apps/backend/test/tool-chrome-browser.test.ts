@@ -122,6 +122,83 @@ describe("chrome_browser wait", () => {
     expect(warn.mock.calls.flat().join(" ").includes("chrome_browser.cancel_failed")).toBe(left === 1);
   });
 
+  it("cancels a committed enqueue whose response never arrives when chat stops", async () => {
+    vi.useFakeTimers();
+    const { env, send, namespace } = chromeSession();
+    const get = namespace.get;
+    let committed = false;
+    vi.spyOn(namespace, "get").mockImplementation(() => ({
+      fetch: async (url: string, init: RequestInit) => {
+        const response = await get().fetch(url, init);
+        if (String(init.body).includes("chrome-enqueue")) {
+          committed = true;
+          return new Promise<Response>(() => undefined);
+        }
+        return response;
+      },
+    }));
+    const chat = new AbortController();
+    const stopped = expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" }, { signal: chat.signal }))
+      .rejects.toMatchObject({ code: "cancelled" });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(committed).toBe(true);
+    chat.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    await stopped;
+    expect(await send<Pending>({ kind: "chrome-poll", ...base })).toEqual({ state: "idle", commands: [] });
+  });
+
+  it("fences an enqueue request delayed until after its cancel and rejects it after its deadline", async () => {
+    vi.useFakeTimers();
+    const { env, send, namespace } = chromeSession();
+    const get = namespace.get;
+    const delayed: Array<{ url: string; init: RequestInit }> = [];
+    vi.spyOn(namespace, "get").mockImplementation(() => ({
+      fetch: (url: string, init: RequestInit) => {
+        if (String(init.body).includes("chrome-enqueue")) {
+          delayed.push({ url, init });
+          return new Promise<Response>(() => undefined);
+        }
+        return get().fetch(url, init);
+      },
+    }));
+    const chat = new AbortController();
+    const stopped = expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" }, { signal: chat.signal }))
+      .rejects.toMatchObject({ code: "cancelled" });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(delayed).toHaveLength(1);
+    chat.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    await stopped;
+    const request = delayed[0];
+    if (!request) throw new Error("Expected a delayed enqueue");
+    const beforeDeadline = await get().fetch(request.url, request.init);
+    expect(beforeDeadline.status).toBe(409);
+    expect(await beforeDeadline.json()).toMatchObject({ error: expect.stringContaining("already cancelled") });
+    await vi.advanceTimersByTimeAsync(121_000);
+    const afterDeadline = await get().fetch(request.url, request.init);
+    expect(afterDeadline.status).toBe(409);
+    expect(await afterDeadline.json()).toMatchObject({ error: expect.stringContaining("deadline expired") });
+    expect(await send<Pending>({ kind: "chrome-poll", ...base })).toEqual({ state: "idle", commands: [] });
+  });
+
+  it("bounds an enqueue whose response never arrives without an explicit Stop", async () => {
+    vi.useFakeTimers();
+    const { env, send, namespace } = chromeSession();
+    const get = namespace.get;
+    vi.spyOn(namespace, "get").mockImplementation(() => ({
+      fetch: async (url: string, init: RequestInit) => {
+        const response = await get().fetch(url, init);
+        if (String(init.body).includes("chrome-enqueue")) return new Promise<Response>(() => undefined);
+        return response;
+      },
+    }));
+    const ended = expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" })).rejects.toBeDefined();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await ended;
+    expect(await send<Pending>({ kind: "chrome-poll", ...base })).toEqual({ state: "idle", commands: [] });
+  });
+
   it("does not enqueue a second action with the same caller id", async () => {
     const { send } = chromeSession();
     const commandId = "a".repeat(32);
