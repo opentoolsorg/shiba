@@ -61,11 +61,24 @@ export const workspaceIntegrationActionSchema = z.object({ id: z.string(), servi
   operationType: integrationActionOperationTypeSchema.catch("unclassified").optional() });
 export const workspaceIntegrationActionsResponseSchema = z.object({ ok: z.literal(true), workspaceId: z.string(), connectionId: z.string(), actions: z.array(workspaceIntegrationActionSchema) });
 export type WorkspaceIntegrationActionsResponse = z.infer<typeof workspaceIntegrationActionsResponseSchema>;
+/** The kinds of app action that can wait for a person, also when the employee is on Auto. */
+export const importantActionReasonSchema = z.enum(["money", "delete", "bulk", "access", "free_form", "message"]);
+export type ImportantActionReason = z.infer<typeof importantActionReasonSchema>;
+/** One switch of an employee: does this kind of app action wait for a person on Auto? */
+export interface AppActionRule {
+  kind: ImportantActionReason;
+  level: "ask" | "auto";
+  /** This viewer cannot let this kind run without a person. */
+  locked: boolean;
+}
 export const workspaceIntegrationApprovalSchema = z.object({
   id: z.string(), requesterId: z.string(), employeeId: z.string(), employeeVersion: z.number().int().positive(), employeeName: z.string(),
   connectionId: z.string(), connectionVersion: z.number().int().positive(), actionId: z.string(), arguments: z.record(z.string(), z.unknown()), inputHash: z.string(),
   status: z.enum(["pending", "approved", "denied", "executing", "completed", "failed", "unknown", "expired"]),
   expiresAt: z.number(), canDecide: z.boolean(), canExecute: z.boolean(), result: z.unknown().nullable(), error: z.string().nullable(),
+  /** The AI employee made this request in chat on its Auto level. No person approved it. */
+  autoLevel: z.literal(true).optional(),
+  importantReason: importantActionReasonSchema.optional(),
 });
 export type WorkspaceIntegrationApproval = z.infer<typeof workspaceIntegrationApprovalSchema>;
 export const workspaceIntegrationApprovalsResponseSchema = z.object({ ok: z.literal(true), workspaceId: z.string(), approvals: z.array(workspaceIntegrationApprovalSchema), approvalId: z.string().optional() });

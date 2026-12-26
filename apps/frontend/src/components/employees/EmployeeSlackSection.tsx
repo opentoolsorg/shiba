@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type JSX } from "react";
 import type { SlackEmployeeAppSetup, SlackEmployeeConnection, SlackEmployeeReplyMode, SlackEmployeeState } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ACTION, FIELD, MUTED, PRIMARY } from "./employee-styles";
+import { TeamEmployeeAppLevel } from "./EmployeeAppAssignments";
 import { EmployeeSlackConversations } from "./EmployeeSlackConversations";
 
 export interface EmployeeSlackSectionProps {
@@ -140,9 +141,16 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
         <input type="checkbox" className="mt-0.5 size-4" checked={connection.toolActorId !== null} disabled={busy} onChange={(event) => change(connection, { useMyApps: event.target.checked })} />
         <span>
           <span className="font-medium">{connection.toolActorId ? `Uses the connected apps of ${connection.toolActorId}` : `Let ${employeeName} use my connected apps`}</span>
-          <span className={`mt-1 block ${MUTED}`}>Every full member of this Slack workspace can then ask for these actions. The tool rules of {employeeName} still apply, and an action that needs approval waits for it here. Your files and notes in Shiba stay private.</span>
+          <span className={`mt-1 block ${MUTED}`}>Every full member of this Slack workspace can then ask {employeeName} to read, change or send things with your accounts. Its App actions settings decide what waits for approval. Actions start on Ask. Eligible actions can run without separate approval only after an authorized person explicitly enables Auto (a workspace owner or admin for a team). On Auto, refunds, deletes and other held kinds still wait by default. {connection.kind === "app" ? "You get an approval card in the thread." : "You approve it in the dashboard."} Your files and notes in Shiba stay private.</span>
         </span>
       </label></>}
+      {connection.interactUrl && !archived ? <details className="text-xs"><summary className={MUTED}>No approval buttons in Slack?</summary>
+        <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5">
+          <li>Open this app in Slack. Under <b>OAuth &amp; Permissions</b>, add the bot permission <b>users:read.email</b>.</li>
+          <li>Under <b>Interactivity &amp; Shortcuts</b>, turn it on and use the address below.</li>
+          <li>Install the app again.</li>
+        </ol>
+        <input readOnly aria-label={`Button address for ${connectionTitle(connection)}`} className={`${FIELD} mt-2 min-h-11 w-full font-mono`} value={connection.interactUrl} onFocus={(event) => event.target.select()} /></details> : null}
       {removing === connection.id
         ? <div className="flex flex-wrap items-center gap-2 text-xs"><span>Remove this and erase its keys?</span>
           <button type="button" className={ACTION} disabled={busy} onClick={() => remove(connection)}>Yes, remove</button>
@@ -156,6 +164,8 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
           {connection.kind === "app" && !archived ? <button type="button" className={ACTION} disabled={busy} onClick={() => { setReplacing(connection.id); setSetup(null); setKeys(NO_KEYS); }}>Replace keys</button> : null}
           <button type="button" className={ACTION} disabled={busy} onClick={() => setRemoving(connection.id)}>Remove<span className="sr-only"> {connectionTitle(connection)}</span></button></div>}
     </li>)}</ul> : null}
+
+    {workspaceId && active.length > 0 && !archived ? <TeamEmployeeAppLevel employeeId={employeeId} workspaceId={workspaceId} canManage /> : null}
 
     {active.length > 0 ? <EmployeeSlackConversations employeeId={employeeId} employeeName={employeeName} workspaceId={workspaceId} /> : null}
 
@@ -176,7 +186,9 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
             </ol>
             <details className="text-xs"><summary className={MUTED}>Do you use a Slack app that you made before?</summary>
               <p className="mt-2">In that app, open <b>Event Subscriptions</b> and change the Request URL to this address. Otherwise its messages do not arrive.</p>
-              <input readOnly aria-label="Request URL" className={`${FIELD} mt-2 min-h-11 w-full font-mono`} value={setup.eventsUrl} onFocus={(event) => event.target.select()} /></details>
+              <input readOnly aria-label="Request URL" className={`${FIELD} mt-2 min-h-11 w-full font-mono`} value={setup.eventsUrl} onFocus={(event) => event.target.select()} />
+              <p className="mt-2">For the approval buttons, open <b>Interactivity &amp; Shortcuts</b>, turn it on and use this address. Then add the bot permission <b>users:read.email</b> and install the app again.</p>
+              <input readOnly aria-label="Interactivity Request URL" className={`${FIELD} mt-2 min-h-11 w-full font-mono`} value={setup.interactUrl} onFocus={(event) => event.target.select()} /></details>
             <SlackKeys value={keys} onChange={setKeys} />
             <div className="flex flex-wrap gap-2"><button type="submit" className={PRIMARY} disabled={busy}>{busy ? "Checking with Slack…" : "Connect"}</button>
               <button type="button" className={ACTION} disabled={busy} onClick={() => setSetup(null)}>Cancel</button></div>

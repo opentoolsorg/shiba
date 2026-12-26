@@ -1,4 +1,6 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import type { ImportantActionReason } from "@shiba/shared";
+import { importantActionCopy } from "@shiba/shared";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
 import { QUIET_BUTTON } from "../ui/button-classes";
 
@@ -11,6 +13,7 @@ export interface RuntimeApproval {
   employeeContext?: { employeeId?: string };
   action: string;
   payload: Record<string, unknown>;
+  importantReason?: ImportantActionReason;
   expiresAt: number;
 }
 
@@ -48,6 +51,7 @@ export function RuntimeApprovalRequest({ approval, name, busy, onDecide }: { app
   return (
     <div className="min-w-0">
       <p className="wrap-anywhere"><span className="font-medium">{name} needs your approval: {title}</span> <span className="text-(--muted-foreground-1)">Asked by {approval.actorId}.</span></p>
+      {approval.importantReason ? <p className="mt-1">{importantActionCopy(approval.importantReason)}</p> : null}
       <pre role="region" tabIndex={0} aria-label={`Exact request: ${title}`} className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap wrap-anywhere rounded bg-(--panel) p-2 font-mono text-[12px]">{JSON.stringify(requestDetails(approval), null, 2)}</pre>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" disabled={busy} aria-label={`Approve: ${title}`} onClick={() => onDecide(true)} className="inline-flex min-h-11 items-center rounded-full bg-(--primary) px-4 font-medium text-(--primary-text) hover:opacity-90 disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Approve</button>

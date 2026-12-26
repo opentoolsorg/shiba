@@ -990,8 +990,8 @@ describe("employee directory and hire design", () => {
     await screen.findByRole("list", { name: "Saved employees" });
     hire();
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
-    expect(within(stage).getAllByText(/A team cannot change what an employee may do here yet/)).toHaveLength(1);
-    expect(screen.getAllByText(/A team cannot change what an employee may do here yet/)).toHaveLength(1);
+    expect(within(stage).getAllByText(/A team can change only the app actions of an employee/)).toHaveLength(1);
+    expect(screen.getAllByText(/A team can change only the app actions of an employee/)).toHaveLength(1);
     expect(screen.queryByRole("link", { name: /what it may do/ })).toBeNull();
   });
 

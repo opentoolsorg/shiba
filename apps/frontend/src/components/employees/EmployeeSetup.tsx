@@ -33,7 +33,7 @@ export function FoldRow({ label, detail, open, onToggle, children }: { label: st
 
 /** Why an employee's tools cannot be changed here, or the way to change them. */
 function ToolPolicyNote({ employeeId, workspaceId, onOpenToolPolicy }: { employeeId: string; workspaceId?: string; onOpenToolPolicy?: (employeeId: string) => void }): JSX.Element {
-  if (workspaceId) return <p>A team cannot change what an employee may do here yet.</p>;
+  if (workspaceId) return <p>A team can change only the app actions of an employee. Open Apps on its page.</p>;
   if (!onOpenToolPolicy) return <p>You cannot change what it may do from here.</p>;
   return <button type="button" onClick={() => onOpenToolPolicy(employeeId)} className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">See what it may do</button>;
 }
@@ -187,7 +187,8 @@ export function EmployeeSetup(props: EmployeeSetupProps): JSX.Element {
       {onChanged ? <EmployeeVersions employee={employee} workspaceId={workspaceId} onChanged={onChanged} /> : null}
     </FoldRow>
     <FoldRow label="Apps" {...row("tools")}>
-      <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} />
+      <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy}
+        canManage={archived || level === null || level === "none" ? undefined : canManage} />
     </FoldRow>
     {archived && !canManage ? null : <FoldRow label="Slack" {...row("slack")}>
       {workspaceId && level === null ? <p role="status" className={`text-xs ${MUTED}`}>Loading Slack settings…</p>

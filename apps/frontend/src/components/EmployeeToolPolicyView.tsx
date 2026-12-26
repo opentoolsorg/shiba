@@ -5,7 +5,8 @@ import { ToolSetupList } from "./SetupCards";
 import { PageHeader, SkeletonLines, StatusNotice } from "./surface";
 import type { AgentPrincipal } from "../types";
 import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
-import { EMPLOYEE_TOOL_NAMES, integrationProviderConnectionsResponseSchema, type EmployeeToolName, type IntegrationProviderConnection } from "@shiba/shared";
+import { AppActionRules } from "./AppActionRules";
+import { importantActionCopy, EMPLOYEE_TOOL_NAMES, integrationProviderConnectionsResponseSchema, type EmployeeToolName, type AppActionRule, type ImportantActionReason, type IntegrationProviderConnection } from "@shiba/shared";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
 import { useRouter } from "@tanstack/react-router";
 import { readEmployeeToolPolicyRequest, withToolPolicyEmployee, type EmployeeToolPolicyRequest } from "../employee-tool-policy-link";
@@ -20,8 +21,8 @@ type Level = "ask" | "auto" | "off";
 type DelegationTool = "delegate_agent";
 interface ToolLevel { capabilityId: string; tool: Capability | DelegationTool; level: Level; allowedLevels: Level[]; defaultLevel: Level; recentApprovals: number; suggestStanding: boolean }
 interface LevelReceipt { id: string; capabilityId: string; level: Level; previousLevel: Level; createdAt: number; undoExpiresAt: number; undoToken: string }
-interface Policy { employeeVersion: number; toolScopes: string[]; grants: Grant[]; externalCapabilities?: ExternalCapability[]; externalResourceArguments?: Record<string, string>; levels?: ToolLevel[] }
-interface Approval { approvalId: string; employeeId: string; employeeVersion: number; actorId: string; executionContextId?: string; employeeContext?: { employeeId: string; employeeVersion: number; executionContextId: string; resourceIds: string[] }; action: string; resourceId?: string; payload: Record<string, unknown>; status: string; createdAt: number; expiresAt: number; decidedBy?: string; decidedAt?: number; levelAtDecision?: Level; levelAtExecution?: Level }
+interface Policy { employeeVersion: number; toolScopes: string[]; grants: Grant[]; externalCapabilities?: ExternalCapability[]; externalResourceArguments?: Record<string, string>; levels?: ToolLevel[]; appRules?: AppActionRule[] }
+interface Approval { approvalId: string; employeeId: string; employeeVersion: number; actorId: string; executionContextId?: string; employeeContext?: { employeeId: string; employeeVersion: number; executionContextId: string; resourceIds: string[] }; action: string; resourceId?: string; payload: Record<string, unknown>; importantReason?: ImportantActionReason; status: string; createdAt: number; expiresAt: number; decidedBy?: string; decidedAt?: number; levelAtDecision?: Level; levelAtExecution?: Level }
 const LEVEL_LABELS: Record<Level, string> = { ask: "Ask", auto: "Auto", off: "Off" };
 const LEVEL_HINTS: Record<Level, string> = { ask: "Every call waits for a person to approve the exact payload.", auto: "Runs without a per-call card. Approvals behind the tool itself still apply.", off: "Never runs and is hidden from the employee." };
 const DELEGATION_TOOL: DelegationTool = "delegate_agent";
@@ -45,7 +46,7 @@ const CAPABILITIES: CapabilityEntry[] = [
   { id: "tasks_comment", group: "execute", workspaceScoped: true, label: "Comment on workspace tasks", scope: "tasks:write", description: "Add a comment to one task on the team workspace's shared board. A comment notifies nobody into a run. Requires exact-payload approval.", resource: "Task board" },
   { id: "publish_page", group: "execute", workspaceScoped: true, label: "Save hosted page previews", scope: "knowledge:write", description: "Save a small static page, dashboard or report as a private preview version for workspace members. Never makes it public; a public link needs a workspace owner or admin to approve the exact version. Requires exact-payload approval.", resource: "Pages" },
   { id: "integrations.search_actions", group: "discover", label: "Discover actions in selected apps", scope: "integrations:read", description: "Discover registered actions for a selected, owned provider connection. This grants no action execution.", resource: "Connected app" },
-  { id: "integrations.execute", group: "execute", label: "Execute approved actions in selected apps", scope: "integrations:execute", description: "Use the selected app connection only after a human approves the exact action payload. The backend binds the grant to its connection and provider policy.", resource: "Connected app" },
+  { id: "integrations.execute", group: "execute", label: "Run actions in selected apps", scope: "integrations:execute", description: "Read and change data in the selected apps. Auto runs actions at once, except the kinds that you choose to approve first. Ask waits for a person to approve the exact action. The backend binds the grant to its connection and provider policy.", resource: "Connected app" },
   { id: "browser_open", group: "execute", label: "Open employee browser profile", scope: "api:read", description: "Open pages using this employee's encrypted exact-origin browser profile. The grant resource is the employee ID.", resource: "Employee ID" },
   { id: "browser_read", group: "execute", label: "Read employee browser pages", scope: "api:read", description: "Read redacted page text from the employee browser profile.", resource: "Employee ID" },
   { id: "browser_snapshot", group: "execute", label: "Snapshot employee browser pages", scope: "api:read", description: "Refresh redacted semantic element references for the employee browser profile.", resource: "Employee ID" },
@@ -209,6 +210,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     if (id) showInUrl(id, "push");
     await selectEmployee(id, actorId);
   };
+  const ruleRevision = useRef(0);
   const shown = useRef({ employeeId, employees, actorId, selectEmployee });
   shown.current = { employeeId, employees, actorId, selectEmployee };
   useEffect(() => {
@@ -284,13 +286,14 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
 
   const changeLevel = async (capability: Capability | DelegationTool, level: Level) => {
     if (!employeeId || busy) return;
+    const revision = ruleRevision.current;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const body = await readJson<{ levels?: ToolLevel[]; receipt?: LevelReceipt }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels`, {
+      const body = await readJson<{ levels?: ToolLevel[]; appRules?: AppActionRule[]; receipt?: LevelReceipt }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels`, {
         method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ capabilityId: `mcp:shiba:${capability}`, level }),
       }));
-      setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
+      setPolicy((current) => current && shown.current.employeeId === employeeId ? { ...current, levels: body.levels ?? current.levels, appRules: revision === ruleRevision.current ? body.appRules ?? current.appRules : current.appRules } : current);
       setUndoReceipt(body.receipt && Date.now() < body.receipt.undoExpiresAt ? body.receipt : null);
       setNotice(`${capability === DELEGATION_TOOL ? DELEGATION_LABEL : CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -299,13 +302,14 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
 
   const undoLevelChange = async () => {
     if (!employeeId || !undoReceipt || busy) return;
+    const revision = ruleRevision.current;
     setBusy(true); setError(null);
     try {
-      const body = await readJson<{ levels?: ToolLevel[]; level?: Level }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels/undo`, {
+      const body = await readJson<{ levels?: ToolLevel[]; appRules?: AppActionRule[]; level?: Level }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels/undo`, {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ capabilityId: undoReceipt.capabilityId, undoToken: undoReceipt.undoToken }),
       }));
-      setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
+      setPolicy((current) => current && shown.current.employeeId === employeeId ? { ...current, levels: body.levels ?? current.levels, appRules: revision === ruleRevision.current ? body.appRules ?? current.appRules : current.appRules } : current);
       setUndoReceipt(null);
       setNotice(`Undone. Approval level restored to ${LEVEL_LABELS[body.level ?? undoReceipt.previousLevel]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -323,8 +327,9 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       }));
       await refreshApprovals();
       if (!approval.employeeContext && employeeId === approval.employeeId) {
+        const revision = ruleRevision.current;
         const current = await readJson<Policy>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/policy`, { credentials: "same-origin" }));
-        setPolicy((previous) => previous ? { ...previous, levels: current.levels } : previous);
+        setPolicy((previous) => previous && shown.current.employeeId === employeeId ? { ...previous, levels: current.levels, appRules: revision === ruleRevision.current ? current.appRules : previous.appRules } : previous);
       }
       if (alwaysApprove) {
         setNotice(`Approved. ${approval.action} now runs on Auto for this employee.`);
@@ -391,7 +396,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
                 {(["ask", "auto", "off"] as Level[]).map((value) => {
                   const allowed = level.allowedLevels.includes(value);
                   return <RadioControl key={value} value={value} disabled={busy || !allowed}
-                    title={allowed ? LEVEL_HINTS[value] : "Coding run requests and external writes always need a per-call approval."}
+                    title={allowed ? LEVEL_HINTS[value] : "Coding run requests and mailbox sends always need a per-call approval."}
                     className={`${BUTTON} min-w-14 data-[checked]:border-(--accent-border) data-[checked]:text-(--text-link)`}>{LEVEL_LABELS[value]}</RadioControl>;
                 })}
                 <span className="text-[12px] text-(--muted-foreground-2)">{LEVEL_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
@@ -400,6 +405,12 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
                 <span>You approved this {level.recentApprovals} times in the last 14 days. Make it a standing approval?</span>
                 <button type="button" className={BUTTON} disabled={busy} onClick={() => void changeLevel(capability.id, "auto")}>Switch to Auto</button>
               </div> : null}
+              {capability.id === "integrations.execute" && level.level === "auto" && policy?.appRules?.length ? <AppActionRules key={`${employeeId}:${actorId}`} employeeId={employeeId}
+                rules={policy.appRules} canManage onChange={(appRules) => {
+                  if (shown.current.employeeId !== employeeId || shown.current.actorId !== actorId) return;
+                  ruleRevision.current++;
+                  setPolicy((current) => current?.levels?.some((item) => item.tool === "integrations.execute" && item.level === "auto") ? { ...current, appRules } : current);
+                }} /> : null}
             </div>;
           })()}
           {selected.includes(capability.id) ? capability.id.startsWith("integrations.") ? <div className="mt-3 space-y-2 text-xs text-(--muted-foreground-2)">
@@ -443,8 +454,9 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         {!approvals.length ? <div className="rounded-lg border border-dashed border-(--border-1) p-5 text-center text-xs text-(--muted-foreground-2)">No pending employee tool approvals.</div> : approvals.map((approval) => <article key={approval.approvalId} className="rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-semibold text-(--fg)">{approval.action} · {approval.actorId}</div><span className="text-[12px] font-mono text-(--muted-foreground-2)">Expires {new Date(approval.expiresAt).toLocaleString()}</span></div>
           <div className="text-[12px] font-mono text-(--muted-foreground-2)">Employee {approval.employeeContext?.employeeId ?? approval.employeeId} v{approval.employeeContext?.employeeVersion ?? approval.employeeVersion} · resource {approval.employeeContext?.resourceIds.join(", ") ?? approval.resourceId ?? "—"}{approval.employeeContext?.executionContextId || approval.executionContextId ? ` · context ${approval.employeeContext?.executionContextId ?? approval.executionContextId}` : ""}</div>
+          {approval.importantReason ? <p className="text-xs text-(--fg)">{importantActionCopy(approval.importantReason)}</p> : null}
           <pre className="max-h-48 overflow-auto rounded-lg border border-(--border-1) bg-(--panel) p-3 text-[12px] text-(--fg)">{JSON.stringify(approval.payload, null, 2)}</pre>
-          <div className="flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true)}>Approve exact payload</button>{!approval.employeeContext && approval.action !== DELEGATION_TOOL && employeeId === approval.employeeId && policy?.levels?.some((level) => level.tool === approval.action && level.level === "ask" && level.allowedLevels.includes("auto")) ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true, true)}>Approve and always allow</button> : null}<button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, false)}>Deny</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true)}>Approve exact payload</button>{!approval.employeeContext && !approval.importantReason && approval.action !== DELEGATION_TOOL && employeeId === approval.employeeId && policy?.levels?.some((level) => level.tool === approval.action && level.level === "ask" && level.allowedLevels.includes("auto")) ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true, true)}>Approve and always allow</button> : null}<button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, false)}>Deny</button></div>
         </article>)}
       </section>
 
@@ -464,7 +476,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           </table>
         </div>}
       </section>
-      <p className="border-l-2 border-(--warning-fg) pl-3 text-xs text-(--muted-foreground-2)">Limits: native employee tools cover registered provider action discovery and approved execution, Gmail selected-message reads, run status, queue run and send email. App grants select owned provider connections; Gmail grants select exact messages. Reviewed HTTPS MCP tools additionally support exact values in one required string resource argument. Unsupported schemas and transports fail closed. These grants do not constrain shell/CLI tools in a coding harness; they add no token or MCP credential to the sandbox. External MCP clients still authenticate with their own bearer token.</p>
+      <p className="border-l-2 border-(--warning-fg) pl-3 text-xs text-(--muted-foreground-2)">Limits: native employee tools cover registered provider action discovery and execution, Gmail selected-message reads, run status, queue run and send email. App grants select owned provider connections; Gmail grants select exact messages. Reviewed HTTPS MCP tools additionally support exact values in one required string resource argument. Unsupported schemas and transports fail closed. These grants do not constrain shell/CLI tools in a coding harness; they add no token or MCP credential to the sandbox. External MCP clients still authenticate with their own bearer token.</p>
     </div>
   </div>;
 }

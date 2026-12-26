@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TokenRecord } from "../src/agent-tokens.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
 import { dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/employee-tool-routes.js";
-import { getEmployeeActionApproval, replaceEmployeeToolGrants, requestEmployeeActionApproval } from "../src/employee-tool-store.js";
+import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
+import { getEmployeeActionApproval,replaceEmployeeToolGrants, requestEmployeeActionApproval } from "../src/employee-tool-store.js";
 import { hashToolArgs } from "../src/mcp-gateway.js";
 import type { Env } from "../src/env.js";
 import { createWebSession, type WebSessionRecord } from "../src/web-sessions.js";
@@ -71,6 +72,8 @@ async function fixture(action: Action = "integrations.execute", appSession = fal
     resourcePolicyVersionsByCapability: { [capabilityId]: { [resourceId]: policyVersion } },
     ...(accountId ? { resourceAccountsByCapability: { [capabilityId]: { [resourceId]: accountId } } } : {}),
   });
+  // These tests explicitly store Ask for the approval that level Ask requires.
+  if (action === "integrations.execute") await setEmployeeToolLevel(env, { orgId: ORG, employeeId: employee.id, capabilityId, level: "ask", setBy: OWNER });
   const session = appSession ? createWebSession(OWNER, { metadata: { customAgentId: employee.id, orgId: ORG } }) : undefined;
   if (session) state.sessions = [session];
   const runtimeExecutionId = runtimeExecution ? `run_${"a".repeat(24)}` : undefined;

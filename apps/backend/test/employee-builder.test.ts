@@ -1,4 +1,4 @@
-import { EMPLOYEE_GENERAL_RULES, type HireDraft, withBusinessRules } from "@shiba/shared";
+import { EMPLOYEE_GENERAL_RULES, EMPLOYEE_LEGACY_GENERAL_RULES, type HireDraft, withBusinessRules } from "@shiba/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCustomAgent, setCustomAgentArchived, updateCustomAgent } from "../src/custom-agents-store.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
@@ -81,6 +81,17 @@ describe("drafting an employee", () => {
 });
 
 describe("changing the instructions", () => {
+  it("preserves the fixed rules of an employee drafted before app action policy changed", async () => {
+    const old = `Write replies.\n\n${EMPLOYEE_LEGACY_GENERAL_RULES}`;
+    const change = await changeEmployeeInstructions({ instructions: old, change: "Make them short." }, answerOf({ instructions: "Write short replies.", summary: "Replies are short now." }));
+    expect(change.instructions).toBe(`Write short replies.\n\n${EMPLOYEE_LEGACY_GENERAL_RULES}`);
+  });
+
+  it("does not add a contradictory fixed version when the model substitutes it", async () => {
+    const original = `Write replies.\n\n${EMPLOYEE_LEGACY_GENERAL_RULES}`;
+    const change = await changeEmployeeInstructions({ instructions: original, change: "Make them short." }, answerOf({ instructions: `Write short replies.\n\n${EMPLOYEE_GENERAL_RULES}` }));
+    expect(change.instructions).toBe(`Write short replies.\n\n${EMPLOYEE_LEGACY_GENERAL_RULES}`);
+  });
   it("puts the fixed rules back when the model drops them", async () => {
     const old = `Write replies.\n\n${EMPLOYEE_GENERAL_RULES}`;
     const change = await changeEmployeeInstructions({ instructions: old, change: "Make them short." }, answerOf({ instructions: "Write short replies.", summary: "Replies are short now." }));

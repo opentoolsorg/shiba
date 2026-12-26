@@ -115,6 +115,7 @@ export * from "./access-requests.js";
 export * from "./workspace-behaviour.js";
 export * from "./workspace-app-requests.js";
 export * from "./workspace-integrations.js";
+export * from "./important-action-copy.js";
 export * from "./note-chat.js";
 export * from "./notification-channels.js";
 export * from "./routine-delivery.js";

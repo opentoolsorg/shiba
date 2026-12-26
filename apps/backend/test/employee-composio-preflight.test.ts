@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
+import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createEmployeeRunTools } from "../src/employee-run-tools.js";
@@ -25,6 +26,10 @@ function request(path: string, body: unknown, human = auth.human) {
     "content-type": "application/json", ...(human ? { "CF-Access-Authenticated-User-Email": "owner@example.test" } : { authorization: "Bearer shb_fixture" }),
   }, body: JSON.stringify(body) });
 }
+/** These tests explicitly store Ask for the approval that level Ask requires. */
+function askForAppActions(env: Env, employeeId: string) {
+  return setEmployeeToolLevel(env, { orgId: "self-hosted", employeeId, capabilityId: "mcp:shiba:integrations.execute", level: "ask", setBy: "owner@example.test" });
+}
 beforeEach(() => { auth.human = true; auth.sessions = []; });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -37,6 +42,7 @@ describe("employee route through the real Composio adapter with fixture HTTP", (
     const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, ...COMPOSIO_FIXTURE_ENV, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
     const employee = await createCustomAgent(env, "self-hosted", "googleads-input-policy", { name: "Ads", instructions: "No secrets in action arguments", harness: "opencode" });
     expect((await handleEmployeeTools(new Request(`https://shiba.test/api/employee-tools/${employee.id}/policy`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ expectedVersion: 1, actorId: "agent-a", role: "operator", resourcesByCapability: { "mcp:shiba:integrations.execute": ["googleads"] } }) }), env))?.status).toBe(200);
+    await askForAppActions(env, employee.id);
     auth.human = false; transport.mockClear();
     const response = await handleEmployeeTools(request(`/api/employee-tools/${employee.id}/call`, { tool: "integrations.execute", args: { toolkitSlug: scenario === "misbound credential" ? "github" : "googleads", toolSlug: "googleads.create_issue", arguments: scenario === "supplied credential" || scenario === "misbound credential" ? { developerToken: "fixture-do-not-persist" } : { customerId: "fixture" } } }), env);
     const result = await response!.json();
@@ -98,6 +104,7 @@ describe("employee route through the real Composio adapter with fixture HTTP", (
       body: JSON.stringify({ expectedVersion: 1, actorId: "agent-a", role: "operator", resourcesByCapability: { "mcp:shiba:integrations.execute": ["github"] } }),
     });
     expect((await handleEmployeeTools(policy, env))?.status).toBe(200);
+    await askForAppActions(env, employee.id);
     const controller = new AbortController();
     let call: { execute(input: { tool: string; args: typeof ARGS }, options: { toolCallId: string; messages: never[]; abortSignal: AbortSignal }): Promise<{ approvalId?: string; status?: string; result?: { isError?: boolean } }> } | undefined;
     if (scenario.startsWith("factory")) {

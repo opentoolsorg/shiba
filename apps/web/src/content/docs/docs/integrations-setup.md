@@ -37,6 +37,17 @@ On the first connect, Shiba uses your own OAuth app when Composio has one for th
 - **An app that you want to keep off:** disable its auth config in Composio. Shiba does not make a new one around it.
 - **A service that Composio does not have:** use a [custom API](/docs/custom-apis/).
 
+### Connect a Shopify store
+
+Shopify has no shared OAuth app in Composio, so you make your own one time.
+
+1. In the Shopify Dev Dashboard, create an app. Select only the access scopes that your employees need, such as `read_orders`, `read_products` and `read_customers`.
+2. Set the redirect URL of the app to `https://backend.composio.dev/api/v1/auth-apps/add`, then release the app.
+3. In Composio, create an auth config for Shopify. Choose **OAuth2** and your own credentials, then enter the client ID and the client secret. Set the same scopes as in the Shopify app.
+4. In Shiba, open **Apps** and connect Shopify. For `https://acme.myshopify.com`, the store name is `acme`. Do not use your own domain.
+
+If employees must read all past orders, the app also needs the `read_all_orders` scope.
+
 ### Let the team ask for an app
 
 In a team workspace, owners and admins connect apps. Any member can look through the list, ask for an app and vote for a request. Owners and admins see open requests on the Apps page and on Home. They connect the app, mark it as added, or answer **Not now** with a short note. A request never connects an account and never gives an employee access.
@@ -70,7 +81,7 @@ Shiba no longer supports the OpenConnector service. An installation that still u
 
 ## What an employee still needs
 
-A connected account does not let an employee act. For each action, Shiba checks the account and the employee's access. An action that needs approval waits for a person to approve its exact contents. This is the same with every service.
+A connected account does not let an employee act. For each action, Shiba checks the account and the employee's access. After you give an employee an app, its actions start on **Ask**. An authorized person must explicitly set app actions to **Auto** in **What it may do** (only a workspace owner or admin in a team) before eligible actions can run without approval. Refunds, deletes and other held [important actions](/docs/approval-gates/#choose-what-waits-on-auto) still wait by default on Auto. This is the same with every service.
 
 ## Related
 

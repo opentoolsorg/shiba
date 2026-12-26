@@ -23,6 +23,8 @@ export interface SlackEmployeeConnection {
   createdAt: number;
   lastMessageAt: number | null;
   lastProblem: string | null;
+  /** Where Slack sends button clicks. Only an own app has it. */
+  interactUrl?: string;
 }
 
 export interface SlackEmployeeState {
@@ -41,6 +43,8 @@ export interface SlackEmployeeAppSetup {
   createUrl: string;
   /** Where Slack sends messages. An app that already exists needs it as its Request URL. */
   eventsUrl: string;
+  /** Where Slack sends button clicks. An app that already exists needs it under Interactivity. */
+  interactUrl: string;
 }
 
 export const slackEmployeeAppConnectSchema = z.object({

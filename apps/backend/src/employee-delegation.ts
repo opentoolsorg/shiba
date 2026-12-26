@@ -1,3 +1,4 @@
+import { appRuleKind } from "./app-action-rules.js";
 import { z } from "zod";
 import type { CustomAgentRecord } from "@shiba/shared";
 import type { Env } from "./env.js";
@@ -101,7 +102,7 @@ export function selectDelegationTarget(
   return best;
 }
 
-function strictestLevel(left: string | undefined, right: string | undefined): "auto" | "ask" | "off" {
+export function strictestLevel(left: string | undefined, right: string | undefined): "auto" | "ask" | "off" {
   const rank = (level: string | undefined) => level === "off" ? 2 : level === "ask" ? 1 : 0;
   return rank(left) >= rank(right) ? (left as "auto" | "ask" | "off" | undefined) ?? "ask" : (right as "auto" | "ask" | "off" | undefined) ?? "ask";
 }
@@ -121,7 +122,8 @@ export function clampEmployeeRunToolContext(
   }
   const allowed = context.allowed.filter((capability) => ceiling.has(capability) && (resources[capability]?.length ?? 0) > 0);
   const levels = Object.fromEntries(Object.entries(context.levels ?? {}).flatMap(([capability, level]) => {
-    if (!allowed.includes(capability)) return [];
+    // The app action rules are not capabilities, but they must also stay as strict as the parent's.
+    if (!allowed.includes(capability) && !appRuleKind(capability)) return [];
     return [[capability, strictestLevel(level, envelope.levelCeiling?.[capability])]];
   }));
   return {

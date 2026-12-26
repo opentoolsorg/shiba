@@ -17,6 +17,10 @@ export const EMPLOYEE_QUESTIONS_MAX = 2;
 
 /** Every drafted employee gets these words. The model never writes them, so it cannot leave one out. */
 export const EMPLOYEE_GENERAL_RULES =
+  "Do the work in the connected apps that you may use. Without access, prepare a draft for a person to check. Never invent facts, numbers, sources or finished work. If a detail, a file or access is missing, say what you need. Say that you sent, posted, bought or changed something only when a tool result confirms it. If an action waits for approval, say so.";
+
+/** Keeping this version for existing profiles prevents an instruction edit from silently dropping prior safety rules. */
+export const EMPLOYEE_LEGACY_GENERAL_RULES =
   "Prepare drafts for a person to check. Never invent facts, numbers, sources or finished work. If a detail, a file or access is missing, say what you need. Do not say that you sent, posted, bought or changed something outside this chat. Each external action needs a connected app and an approval of the exact action.";
 
 /** The apps that a draft may name, all from the integration catalog. A name only says what a person can connect later. */
@@ -24,6 +28,7 @@ export const EMPLOYEE_DRAFT_APPS: readonly string[] = [
   "Gmail", "Google Calendar", "Google Drive", "Google Sheets", "Outlook", "Slack", "Microsoft Teams", "Notion", "Airtable",
   "HubSpot", "Salesforce", "Pipedrive", "Shopify", "Stripe", "Square", "QuickBooks", "Xero", "Klaviyo", "Google Ads", "Meta Ads",
   "LinkedIn", "Calendly", "Zoom", "Asana", "ClickUp", "Trello", "Linear", "Jira", "GitHub", "Dropbox",
+  "Zendesk", "Intercom", "Gorgias", "Triple Whale",
 ];
 
 const text = (max: number) => z.string().trim().min(1).max(max);

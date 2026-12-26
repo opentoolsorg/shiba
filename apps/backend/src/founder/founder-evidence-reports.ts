@@ -146,7 +146,7 @@ function metadata(item: Source) { return { ...reference(item), ...QUALIFIERS, em
   connectionId: item.binding.connectionId, providerKey: item.binding.providerKey, actionId: item.actionId, completedAt: item.completedAt, contextExpiresAt: item.binding.founderContext?.expiresAt ?? null }; }
 async function sources(env: Env, member: WorkspaceNativeMember, libraryId: string, employeeId: string, employeeVersion: number, refs?: Ref[]) {
   const rows = await env.AGENT_AUDIT.prepare(`SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND employee_id=? AND employee_version=?
-    AND status='completed' AND json_extract(binding_json,'$.actorAccountId')=? ${refs ? "AND id IN(SELECT json_extract(value,'$.approvalId') FROM json_each(?))" : ""} ORDER BY updated_at DESC,id LIMIT 8`)
+    AND status='completed' AND decision_id IS NOT NULL AND json_extract(binding_json,'$.actorAccountId')=? ${refs ? "AND id IN(SELECT json_extract(value,'$.approvalId') FROM json_each(?))" : ""} ORDER BY updated_at DESC,id LIMIT 8`)
     .bind(member.workspaceId, member.userId, employeeId, employeeVersion, member.accountId, ...(refs ? [JSON.stringify(refs)] : [])).all<ReceiptRow>();
   const found: Source[] = [];
   for (const row of rows.results) {

@@ -23,7 +23,7 @@ const execute = base.extend({ toolSlug: z.string().min(1).max(200), arguments: z
 export function integrationToolInput(name: string, args: unknown): boolean {
   return (name === "integrations.search_actions" ? publicSearch : execute).safeParse(args).success;
 }
-const OUTCOME_UNKNOWN = { code: INTEGRATION_OUTCOME_UNKNOWN_CODE,
+export const OUTCOME_UNKNOWN = { code: INTEGRATION_OUTCOME_UNKNOWN_CODE,
   guidance: "This action may have gone through. Do not send it again. Check the app first, or ask the person to check it." };
 /** App text reaches the model only under the untrusted label. Status fields stay plain because the gateway reads them. */
 function labelAppText({ output, error, ...rest }: IntegrationProviderExecuteResponse): Record<string, unknown> {
@@ -83,7 +83,7 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
         ...(revalidate ? { beforeDispatch: revalidate } : {}), ...(signal ? { signal } : {}), ...(approvedUntil !== undefined ? { approvedUntil } : {}) });
       return { ...jsonResult({ ...labelAppText(output), ...(output.code === INTEGRATION_OUTCOME_UNKNOWN_CODE ? OUTCOME_UNKNOWN : {}) }), ...(!output.ok ? { isError: true } : {}) };
     }, {
-      description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. Every execution requires human approval of these exact arguments; retry after approval. Never auto-approves. Optional account names the owner's account nickname (for example \"work Gmail\"); the call is refused unless the granted account has that nickname.",
+      description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. The action runs at once when the employee has the Auto level for app actions. On Ask, it waits for a person to approve these exact arguments; retry after approval. On Auto, kinds that the employee settings hold, such as money and deletes, still wait. Optional account names the owner's account nickname (for example \"work Gmail\"); the call is refused unless the granted account has that nickname.",
       inputSchema: (isSearch ? publicSearch : execute).shape,
       annotations: { readOnlyHint: isSearch, destructiveHint: !isSearch },
     });

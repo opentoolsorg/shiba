@@ -206,6 +206,7 @@ const PATHS = [
   "/api/discord/interactions",
   "/api/teams/messages",
   `/api/slack/employees/sla_${"a".repeat(32)}/events`,
+  `/api/slack/employees/sla_${"a".repeat(32)}/interact`,
   "/api/slack/events",
   "/api/slack/command",
   "/api/trigger",
@@ -237,8 +238,13 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Slack signs these events with the employee's own secret. The handler checks it and never falls through.",
     ],
     [
+      "slackEmployeeInteractResponse",
+      "apiMiss assets",
+      "Slack signs these clicks with the employee's own secret. The handler checks it and never falls through.",
+    ],
+    [
       "sandboxResponse",
-      "slackEmployeeEventsResponse",
+      "slackEmployeeEventsResponse slackEmployeeInteractResponse",
       "The sandbox proxy answers only its own preview hosts and falls through for every other host.",
     ],
     [

@@ -51,7 +51,7 @@ describe("EmployeeToolPolicyView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save grants" }));
     expect(await screen.findByText(/No catalog-only app can be granted/)).toBeTruthy();
     expect(writes).toHaveLength(0);
-    fireEvent.click(screen.getByLabelText(/Execute approved actions in selected apps/));
+    fireEvent.click(screen.getByLabelText(/Run actions in selected apps/));
     fireEvent.click(screen.getByRole("button", { name: "Revoke all grants" }));
     await screen.findByText(/All tool grants revoked/);
     expect(writes[0]?.resourcesByCapability).toEqual({});
@@ -200,6 +200,42 @@ describe("EmployeeToolPolicyView", () => {
       await goTo("?tab=employee-tools&employee=cag-elsewhere");
       expect(selected()).toBe("employee-2");
     });
+  });
+
+  it("refreshes action rules from level responses after a delayed rule save and an Off transition", async () => {
+    const capabilityId = "mcp:shiba:integrations.execute";
+    let level = "auto", rule = "ask";
+    let finishRule!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finishRule = resolve; });
+    const levels = () => [{ capabilityId, tool: "integrations.execute", level, allowedLevels: ["ask", "auto", "off"], defaultLevel: "ask", recentApprovals: 0, suggestStanding: false }];
+    const appRules = () => [{ kind: "money", level: rule, locked: false }];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "sales", version: 1, config: { name: "Sales" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url.startsWith("/api/employee-tools/approvals")) return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
+      if (url.endsWith("/policy")) return json({ employeeVersion: 1, toolScopes: [], grants: [], levels: levels(), appRules: appRules() });
+      if (url.endsWith("/levels")) {
+        const body = JSON.parse(String(init?.body));
+        if (body.capabilityId.endsWith(":money")) { rule = body.level; return pending; }
+        level = body.level;
+        return json({ levels: levels(), appRules: appRules() });
+      }
+      return json({ error: "unexpected" }, 500);
+    }));
+    render(<EmployeeToolPolicyView />);
+    const money = await screen.findByRole("switch", { name: /Ask first:.*money/i });
+    expect(money.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(money);
+    await waitFor(() => expect(rule).toBe("auto"));
+    const group = screen.getByRole("radiogroup", { name: "Approval level for Run actions in selected apps" });
+    fireEvent.click([...group.querySelectorAll("button")].find((button) => button.textContent === "Off")!);
+    await screen.findByText("Run actions in selected apps is now Off.");
+    await act(async () => { finishRule(json({ appRules: appRules() })); });
+    fireEvent.click([...group.querySelectorAll("button")].find((button) => button.textContent === "Auto")!);
+    expect((await screen.findByRole("switch", { name: /Ask first:.*money/i })).getAttribute("aria-checked")).toBe("false");
   });
 
   it("sets per-tool levels, offers the standing-approval suggestion and Always allow, and lists approval history", async () => {

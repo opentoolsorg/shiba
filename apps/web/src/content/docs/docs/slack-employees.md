@@ -36,7 +36,7 @@ People can ask an AI employee for help in Slack, as they ask a colleague. The em
 
 To add the employee to another Slack workspace later, select **Set up another Slack app**.
 
-If you use a Slack app that you made before, also change its **Request URL**. The setup screen shows the new address.
+If you use a Slack app that you made before, also change its **Request URL**. The setup screen shows the new address. It also shows the address for the [approval buttons](#approve-an-action-in-slack).
 
 The app belongs to your company. Its name and description come from the employee, and it does not show the name Shiba. To use it in a channel, invite it there.
 
@@ -68,9 +68,51 @@ It first writes “Working on it…”. Then it posts the answer and removes tha
 
 It answers from its instructions, its memory and the conversation. There is no approval card for each question.
 
-It has no connected apps in Slack until you select **Let it use my connected apps**. Every full member of the Slack workspace can then ask for actions with your accounts. The employee cannot read your Shiba files, notes or company brain facts from Slack. The employee's tool rules still apply. An action that needs approval waits in Shiba. Approve it there, then write to the employee again in the thread.
+It has no connected apps in Slack until you select **Let it use my connected apps**. Every full member of the Slack workspace can then ask for actions with your accounts. The employee cannot read your Shiba files, notes or company brain facts from Slack. The employee can also change or send things in those apps, subject to its App actions settings. Actions start on **Ask**, so every action waits. An authorized person must explicitly enable **Auto** (a workspace owner or admin in a team) before eligible actions can run without approval. Important actions, such as refunds and deletes, still wait by default on Auto unless their rules allow them to run.
 
 It does not start coding tasks from these conversations, and it cannot ask another employee for help there.
+
+## Approve an action in Slack
+
+This works for an employee with its own Slack app. When an action waits, a card appears in the thread. It shows the action and the reason. Everyone there can see the card.
+
+1. Select **Review**. Only you see the exact details.
+2. Choose what happens:
+
+| Button | What it does |
+| --- | --- |
+| **Approve** | The action runs once. |
+| **Decline** | The action does not run. If you write a reason, the employee reads it and can suggest something else. |
+| **Always allow** | The action runs, and the employee no longer asks for this kind, such as **Money**. |
+
+**Be careful with Always allow.** For **Money**, every later refund then runs without a person. In a team workspace, only an owner or admin sees this button. To change it back, open [the setting](/docs/approval-gates/#choose-what-waits-on-auto).
+
+After **Approve**, the employee goes on in the same thread. The action runs once. A request ends after 15 minutes, and then somebody must ask again.
+
+| The action uses | Who can approve it |
+| --- | --- |
+| Your own connected account | Only you |
+| A shared account of the team workspace | A workspace owner or admin |
+
+Other people can select the buttons, but they see only a refusal.
+
+**Your Slack email must be your Shiba email.** Shiba uses the email that Slack confirmed to find your account. The admins of your Slack workspace can control those emails. For a shared account, the approver must be an authorized workspace owner or admin of Shiba. The Slack app must also have been connected by a person who is currently a workspace owner or admin; they need not be the same person.
+
+You can always approve in Shiba. After that, write to the employee again in the thread. Use Shiba in these cases:
+
+- The employee answers a channel of the shared app.
+- The card is in a direct message between the employee and another person.
+- The details are too long for Slack.
+- Your installation uses Cloudflare Access to sign in.
+
+### Add the buttons to an older Slack app
+
+An app from before this feature shows no card. The employee then says that the action waits in the dashboard.
+
+1. In Shiba, open the employee's **Slack** section. Open **No approval buttons in Slack?** and copy the address.
+2. In Slack, open the app. Under **OAuth & Permissions**, add the bot permission `users:read.email`.
+3. Under **Interactivity & Shortcuts**, turn it on and paste the address.
+4. Install the app again.
 
 ## What it keeps
 
@@ -109,6 +151,7 @@ To change only the keys, select **Replace keys**.
 | Slack refused this bot token | Install the app first. Then copy the **Bot User OAuth Token** again. |
 | The Slack app misses these permissions | Add them under **OAuth & Permissions**, then install the app again. |
 | Connected, but no answer comes | The signing secret is probably wrong. Select **Replace keys**. For an older app, also check its **Request URL**. |
+| Slack shows a warning beside an approval button | Check the address under **Interactivity & Shortcuts**. |
 | An owner or admin needs to connect an AI key first | Connect the key in the team settings. |
 | This installation cannot store Slack keys yet | The person who runs Shiba sets `MODEL_CREDENTIAL_KEY`. |
 

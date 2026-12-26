@@ -150,6 +150,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | teamsResponse | model | `*` | `^/api/teams/messages$` | signature | Bot Framework JWT verified inside handler. |
 | managedSlackResponse | model | `*` | `^/api/slack/(?:events\|command\|interact)$` | signature |  |
 | slackEmployeeEventsResponse | model | `*` | `^/api/slack/employees/[^/]+/events$` | signature | An AI employee's own Slack app. Its signature is verified inside handler. |
+| slackEmployeeInteractResponse | model | `*` | `^/api/slack/employees/[^/]+/interact$` | signature | Approval buttons of an AI employee's own Slack app. Its signature is verified inside handler. |
 | slackEventsResponse | model | `*` | `^/api/slack/events$` | signature |  |
 | slackResponse | model | `*` | `^/api/slack/command$` | signature |  |
 | triggerResponse | model | `*` | `^/api/trigger$` | bearer |  |

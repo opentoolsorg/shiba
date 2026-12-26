@@ -380,6 +380,10 @@ The repository's [AGENTS.md](../../AGENTS.md) remains load-bearing:
 - Connected subscription lanes retain their supported authentication semantics;
   a gateway token is not invented as a universal prerequisite.
 
+Connected-app actions run on the employee's level, Ask by default. A grant does
+not opt an employee into Auto; an authorized person must set Auto explicitly.
+On Auto, money, delete, bulk, access, free-form and unclassified changes wait for a person until an owner or admin changes that.
+
 Business-role tools must also reject cross-owner/workspace access, scope
 escalation through retrieved content, revoked connections and unapproved
 external effects. Documents, web pages and email bodies are untrusted inputs,

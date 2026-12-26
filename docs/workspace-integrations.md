@@ -45,7 +45,7 @@ Automatic personal account transfer and silent ownership replacement are absent.
 
 ## Manual execution
 
-This runtime does not start a team model session or borrow deployment model
+The manual page does not start a team model session or borrow deployment model
 credentials. A granted native member can discover action metadata, enter exact
 JSON arguments and request human review. A current native workspace owner or
 admin reviews the frozen action and arguments. The first decision wins. Status
@@ -73,6 +73,50 @@ authorized requests. Revoked sources do not return cached arguments or results.
 Managers can see blocked historical receipt metadata with its protected content
 removed. Result strings are redacted structurally and remain untrusted data.
 
+## Use by an AI employee in chat
+
+In a team workspace, an employee that answers a person can use a shared account.
+It uses only the grants that this person holds for this employee version.
+
+- **App chat:** the person is the member who wrote the message.
+- **Slack:** the person is the manager who set **Let it use my connected apps**. When the employee has its own Slack app, an owner or admin can also decide from the approval card there. See [Approval in Slack](employee-tool-policy.md#approval-in-slack).
+  Everyone who can write to the employee there uses that manager's grants. When
+  it is not set, the employee has no shared account.
+- **Delegated turns and routines:** no shared account.
+
+`tool_search` shows an action with the source `shared_app` only when the grant has
+both `discover` and `execute`. With `execute` only, the employee can run an action
+that it can name, but it cannot search. The search also needs the Auto level for
+`integrations.search_actions`, because no approval exists for a shared search.
+
+**One account per app.** When the employee also has a grant for the person's own
+account of the same app, it uses the own account. The shared account stays hidden,
+also when the own account is disconnected.
+
+The employee's level for `integrations.execute` decides what happens:
+
+| Level | Result |
+| --- | --- |
+| Auto (explicit owner/admin opt-in) | An eligible action runs at once. A kind that the employee holds, such as money or delete, follows the Ask row. See [employee tool policy](employee-tool-policy.md). |
+| Ask (default) | Shiba creates a request on the Apps page. A manager decides. The member writes again in the same conversation, and the employee continues only that approved action if its current authority still holds. |
+| Off | The employee does not see the account. An approved chat request stops too. |
+
+Each request uses the same code as the manual page. The member, both managers, the
+grant, the connection generation, the employee version and the level are checked
+again right before the app is called.
+
+**Record.** Each request is a row in `workspace_app_approvals`. `binding_json` holds
+`chatLevel`: `auto` or `ask`. An Auto row has no `decision_id`, because no person
+approved it. The approvals response marks it with `autoLevel: true`, and nobody can
+decide it. The Apps page labels the policy as Auto; the separate receipt status says whether it ran.
+
+**Writes run once per turn.** The request id is `employee-turn:<turn>:<hash of action
+and arguments>`. A turn that repeats the same write gets the recorded receipt status without dispatching again. Cached result content is only returned while the current upstream account and local grant still verify; otherwise protected content is withheld. A failed or unknown outcome comes back as an error with guidance. On Auto, an action with a
+clear read name, such as `list` or `get`, may repeat in one turn. A name that is not
+clear counts as a write. The name never decides on an approval. An unknown outcome
+blocks the account as described above, also after a read. Two actions on one account
+cannot run at the same time. The second one is not sent, and the employee is told so.
+
 ## API and storage
 
 Every request under `/api/workspace-integrations` requires the authoritative
@@ -90,8 +134,8 @@ managers (they use the per-account grant editor). Each grant carries its identit
 (`id`, `version`, `actorMembershipVersion`, `employeeVersion`) so a later
 single-grant write can present it, plus the app's `providerKey` and a status:
 `ready`, `connection_unavailable`, `connection_replaced`, `employee_changed` or
-`authority_changed`. A `ready` grant is not permission to act; every execute still
-needs its exact-payload approval. An archived connector reports
+`authority_changed`. A `ready` grant is not permission to act; a manual execute still
+needs its exact-payload approval, and a chat execute follows the employee's level. An archived connector reports
 `connection_unavailable`, as the runtime does. Grants on a revoked connection are
 omitted, and `truncated` is true when more than 50 grants exist. Before returning,
 the route re-checks the member, the employee view access and each grant's live
@@ -262,6 +306,11 @@ they cannot use anyone's private account.
   so the approval-first contract holds.
 - `account` on `integrations.*` is a guard. Do not turn it into a selector
   until a grant can bind more than one connection per app.
+- Chat use of a shared account lives in `workspace-shared-app-tools.ts`. It must keep
+  calling `workspace-integration-actions.ts`. Do not add a second path to the app.
+- Never write a decision on an Auto row. Founder evidence uses only decided rows.
+- A change of a personal grant raises the employee version, so shared grants need a
+  new save. This is why one turn cannot change from one account to the other.
 - Pending: a dashboard control for nicknames (the API client has
   `extensionsApi.labelConnector`, no view uses it yet), email threads, and
   planner readiness in chat.

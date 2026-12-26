@@ -5,6 +5,7 @@
 import {
   EMPLOYEE_DRAFT_APPS,
   EMPLOYEE_GENERAL_RULES,
+  EMPLOYEE_LEGACY_GENERAL_RULES,
   EMPLOYEE_IDEAS_MAX,
   EMPLOYEE_INSTRUCTIONS_MAX_CHARS,
   EMPLOYEE_QUESTIONS_MAX,
@@ -153,8 +154,15 @@ export async function changeEmployeeInstructions(
   const answer = parseAnswer(text, changeSchema);
   if (!answer) throw new JobError(UNREADABLE, 502);
   // The fixed rules stay, whatever the model did with them.
-  const lost = input.instructions.includes(EMPLOYEE_GENERAL_RULES) && !answer.instructions.includes(EMPLOYEE_GENERAL_RULES);
-  const instructions = lost ? `${answer.instructions}\n\n${EMPLOYEE_GENERAL_RULES}` : answer.instructions;
+  const versions = [EMPLOYEE_LEGACY_GENERAL_RULES, EMPLOYEE_GENERAL_RULES];
+  const originalRules = versions.filter((rules) => input.instructions.includes(rules));
+  // Preserve the profile's existing fixed policy, rather than silently replacing legacy approval wording.
+  // If a model emits the other fixed version, do not leave contradictory duplicate suffixes.
+  const modelInstructions = originalRules.length === 1
+    ? versions.filter((rules) => !originalRules.includes(rules)).reduce((text, rules) => text.includes(rules) ? text.replaceAll(rules, "").trim() : text, answer.instructions)
+    : answer.instructions;
+  const lost = originalRules.filter((rules) => !modelInstructions.includes(rules));
+  const instructions = [modelInstructions, ...lost].join("\n\n");
   if (instructions.length > EMPLOYEE_INSTRUCTIONS_MAX_CHARS) throw new JobError("The new instructions are too long. Ask for a smaller change.", 422);
   return {
     instructions,

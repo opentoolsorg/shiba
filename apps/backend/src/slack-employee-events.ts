@@ -125,14 +125,21 @@ async function handToEmployee(
     direct: message.direct,
     addressed: message.direct || message.mentionEvent,
   };
+  await queueForEmployee(env, row, payload);
+}
+
+export async function queueForEmployee(env: Env, row: SlackEmployeeConnectionRow, payload: SlackEmployeeMessage, requireAdmission = false): Promise<void> {
   const response = await employeeRuntimeStub(env, row.org_id, row.employee_id).fetch(
     "https://internal/internal/employee-runtime/surfaces/slack",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
   );
   if (!response.ok) throw new Error(`Employee runtime refused a Slack message (${response.status}).`);
+  if (!requireAdmission) return;
+  const admission = await response.json().catch(() => null) as { accepted?: boolean; duplicate?: boolean } | null;
+  if (admission?.accepted !== true && admission?.duplicate !== true) throw new Error("Employee runtime did not admit the Slack message.");
 }
 
-async function readBody(request: Request): Promise<string | null> {
+export async function readSlackBody(request: Request): Promise<string | null> {
   const reader = request.body?.getReader();
   if (!reader) return null;
   const chunks: Uint8Array[] = [];
@@ -156,9 +163,9 @@ async function readBody(request: Request): Promise<string | null> {
   return new TextDecoder().decode(bytes);
 }
 
-const reply = (body: unknown, status = 200) =>
+export const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
-const ack = () => new Response("", { status: 200 });
+export const ack = () => new Response("", { status: 200 });
 
 /** Slack removed the app or its token, so the saved keys are useless and go away. */
 function endsConnection(event: Record<string, unknown> | undefined, botUserId: string | null): boolean {
@@ -168,13 +175,25 @@ function endsConnection(event: Record<string, unknown> | undefined, botUserId: s
   return Array.isArray(bots) && botUserId !== null && bots.includes(botUserId);
 }
 
+/** `null` when the request comes from this app, else the refusal to send. */
+export async function refuseUnsigned(env: Env, row: SlackEmployeeConnectionRow, raw: string, headers: Headers): Promise<Response | null> {
+  let secret: string;
+  try {
+    secret = await slackAppSecret(env, row, "secret");
+  } catch (error) {
+    log.error("Slack employee secret unavailable", redactSecrets(String(error)));
+    return reply({ error: "This Slack app cannot be checked now." }, 503);
+  }
+  return await verifySlackRequest(raw, headers, secret) ? null : reply({ error: "Invalid Slack signature." }, 401);
+}
+
 /** POST /api/slack/employees/:id/events: one employee's own Slack app. */
 export async function handleSlackEmployeeEvents(request: Request, env: Env): Promise<Response | null> {
   const id = SLACK_EMPLOYEE_EVENTS_PATH.exec(new URL(request.url).pathname)?.[1];
   if (!id) return null;
   if (request.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (!env.AGENT_AUDIT) return reply({ error: "Slack storage is unavailable." }, 503);
-  const raw = await readBody(request);
+  const raw = await readSlackBody(request);
   if (raw === null) return reply({ error: "The Slack event is empty or too large." }, 413);
   const row = await getSlackConnection(env, id);
   if (!row || row.kind !== "app") return reply({ error: "Not found." }, 404);
@@ -194,14 +213,8 @@ export async function handleSlackEmployeeEvents(request: Request, env: Env): Pro
       : reply({ error: "The Slack challenge is not valid." }, 400);
   }
   if (row.state !== "active") return ack();
-  let secret: string;
-  try {
-    secret = await slackAppSecret(env, row, "secret");
-  } catch (error) {
-    log.error("Slack employee secret unavailable", redactSecrets(String(error)));
-    return reply({ error: "This Slack app cannot be checked now." }, 503);
-  }
-  if (!(await verifySlackRequest(raw, request.headers, secret))) return reply({ error: "Invalid Slack signature." }, 401);
+  const refused = await refuseUnsigned(env, row, raw, request.headers);
+  if (refused) return refused;
   if (body.type !== "event_callback" || body.api_app_id !== row.app_id || body.team_id !== row.team_id || !row.team_id) return ack();
   const event = body.event as Record<string, unknown> | undefined;
   if (endsConnection(event, row.bot_user_id)) {

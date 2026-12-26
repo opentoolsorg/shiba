@@ -31,8 +31,11 @@ export const SURFACE_INTERRUPTED_TEXT = "I was interrupted before I finished. Pl
 export const SURFACE_FAILED_TEXT = "I could not finish this. Please try again in a minute.";
 export type SurfaceProblem = "flood" | "unavailable" | { text: string };
 
-/** The text to post. `ok` is false when it only says why no answer came. `cut` is true when the answer reached its limit. */
-export interface SurfaceAnswer { text: string; ok: boolean; cut?: boolean }
+/**
+ * The text to post. `ok` is false when it only says why no answer came. `cut` is true when the answer reached its limit.
+ * `turn` names the turn that ran, so that a place can show what waits for approval.
+ */
+export interface SurfaceAnswer { text: string; ok: boolean; cut?: boolean; turn?: { id: string; startedAt: number } }
 
 /** One message, checked and ready to answer. */
 export interface SurfaceTurn {
@@ -120,13 +123,13 @@ export class EmployeeSurfaceInbox {
   }
 
   /** Accepts one message. A copy that arrives again is dropped. */
-  receive(surfaceName: string, raw: unknown, now = Date.now()): { accepted: boolean } {
+  receive(surfaceName: string, raw: unknown, now = Date.now()): { accepted: boolean; duplicate?: true } {
     const surface = this.surfaces[surfaceName];
     if (!surface) throw new Error("Unknown employee surface.");
     const message = surface.parse(raw);
     this.forgetOld(now);
     const key = `${surfaceName}:${surface.sourceId(message)}:${surface.eventId(message)}`;
-    if (this.host.exec("SELECT event_id FROM employee_surface_messages WHERE event_id = ?", key).length > 0) return { accepted: false };
+    if (this.host.exec("SELECT event_id FROM employee_surface_messages WHERE event_id = ?", key).length > 0) return { accepted: false, duplicate: true };
     const waiting = Number(this.host.exec("SELECT COUNT(*) AS n FROM employee_surface_messages WHERE state = 'open'")[0]?.n ?? 0);
     if (waiting >= MAX_WAITING) {
       this.host.background(() => surface.note(this.host.env(), message, "flood"));

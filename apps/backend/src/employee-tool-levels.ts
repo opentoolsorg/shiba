@@ -5,12 +5,12 @@ import { sha256Hex } from "./agent-tokens.js";
  * Per-employee Ask / Auto / Off levels for the Worker-side employee actions.
  *
  * Levels only decide whether an in-run action needs a one-time human approval.
- * They never replace approvals for sandbox execution or external writes.
+ * They never replace approvals for sandbox execution or mailbox sends.
  */
 export type EmployeeToolLevel = "ask" | "auto" | "off";
 export const EMPLOYEE_TOOL_LEVELS: readonly EmployeeToolLevel[] = ["ask", "auto", "off"];
 
-const ASK_OR_OFF_ONLY = new Set(["queue_run", "integrations.execute", "send_email"]);
+const ASK_OR_OFF_ONLY = new Set(["queue_run", "send_email"]);
 /** Reads that send data out in their arguments, such as a page address. They ask until a person sets Auto. */
 const ASK_BY_DEFAULT_READS = new Set(["browser_open"]);
 

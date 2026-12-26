@@ -363,7 +363,7 @@ describe("an AI employee in a team's group chat", () => {
     const again = await f.mia().runtime.onRequest(new Request("https://do/internal/employee-runtime/surfaces/room", {
       method: "POST", body: JSON.stringify({ workspaceId: f.workspaceId, roomId: ROOM, messageId, threadRootId: messageId, userId: ASHA, employeeId: f.ids.mia }),
     }));
-    expect(await again.json()).toEqual({ accepted: false });
+    expect(await again.json()).toEqual({ accepted: false, duplicate: true });
     await f.quiet();
     expect(f.texts()).toHaveLength(1);
   });

@@ -16,8 +16,8 @@ A role or a set of instructions does not approve any action.
 | Each run in a sandbox or on a computer, also from a schedule | An answer in chat, in the app |
 | A pull request, and separately a merge | An answer in a group chat, when you mention an employee |
 | Each tool call that is set to **Ask** | An answer in Slack from an employee that was placed there |
-| Sending an email, or an action in a connected app | A [job](/docs/jobs/), which starts when you press its button |
-| | A tool call that is set to **Auto** |
+| Sending an email from a Shiba mailbox | A [job](/docs/jobs/), which starts when you press its button |
+| Connected-app actions start on **Ask**. An [important action](#choose-what-waits-on-auto) can still wait on **Auto**, depending on its rule. | An eligible tool call that is explicitly set to **Auto**. |
 
 Employees can ask each other a question without a card, unless you change that level. This gives no extra access and starts no run.
 
@@ -54,7 +54,7 @@ Approvals do not stay open forever:
 
 You cannot approve an expired request. Ask the employee to make a new one. Some approvals, such as a run on your own computer, can expire sooner. The card shows when.
 
-If your team uses Slack, an approver can decide from the Slack card. The person who runs your installation chooses the approvers.
+If your team uses Slack, an approver can decide from the Slack card. The person who runs your installation chooses the approvers. An employee with its own Slack app has [its own approval card](/docs/slack-employees/#approve-an-action-in-slack).
 
 ## Publishing needs a second approval
 
@@ -66,17 +66,39 @@ The same is true for documents. A draft does not become a sent message without i
 
 ## Choose Ask, Auto or Off for each tool
 
-In your personal workspace, open **Agents**, then **What it may do**, and choose an employee. The app cannot change these levels for a team employee.
+In your personal workspace, open **Agents**, then **What it may do**, and choose an employee. For a team employee, you can change only its actions in connected apps:
+
+1. Open the employee, then **Setup**, then **Apps**. The same setting is in **Slack** when the employee is connected there.
+2. Under **App actions**, choose **Ask**, **Auto** or **Off**.
+
+Everyone who can see the employee can see this level. Connected-app actions initially use **Ask**; granting an app does not turn on Auto. In a team workspace, only an owner or admin can enable Auto for app actions. On **Ask**, a request for a person's own account shows in **Needs you** for that person. For a shared team account, an owner or admin decides on the Apps page.
 
 | Level | What happens |
 | --- | --- |
-| **Ask** | A person approves the exact content of every call. This is the default for actions that change something. |
-| **Auto** | The call runs without a card. This is the default for reads, and for questions to other employees. Opening a web page in the employee's browser starts on **Ask**. |
+| **Ask** | A person approves the exact content of every call. This is the default for notes, tasks and other actions in Shiba that change something. |
+| **Auto** | The call runs without a card. This is the default for reads and questions to other employees. Connected-app actions require an explicit switch to **Auto** by an authorized person. [Important actions](#choose-what-waits-on-auto) on Auto ask by default unless their settings allow them to run. Opening a web page in the employee's browser starts on **Ask**. |
 | **Off** | The tool never runs, and the employee does not see it. |
 
-Three tools allow **Ask** or **Off** only: coding run requests, actions in connected apps, and sending email. A coding run request also needs a second approval before its sandbox starts.
+Two tools allow **Ask** or **Off** only: coding run requests, and sending email from a Shiba mailbox. A coding run request also needs a second approval before its sandbox starts.
 
 A level covers one employee's tool calls. It never replaces the approval to start a task, publish a pull request or send email.
+
+### Choose what waits on Auto
+
+On **Auto**, some kinds of action in a connected app still wait for a person. Under **Ask a person first for**, turn each kind on or off for that employee.
+
+| Kind | Examples | At the start |
+| --- | --- | --- |
+| Money | Refunds, payments, transfers, discounts, prices, ad budgets and campaigns | Waits |
+| Delete and cancel | Delete, cancel, merge, move to trash | Waits |
+| Many at once | Bulk and batch changes | Waits |
+| Access | Roles, invitations, webhooks, mail filters | Waits |
+| Free-form commands | A GraphQL or SQL request that changes data | Waits |
+| Messages to people | Emails, ticket replies, chat messages | Runs |
+
+An action can have more than one kind. It waits if one of them is on. In a team workspace, only an owner or admin can turn off a kind that waits at the start. When an employee asks a colleague to do the work, the stricter setting of the two applies.
+
+Shiba finds important actions by the name of the action and by its free-form text. An app can use a name that Shiba does not know. For the most control, choose **Ask**.
 
 ### Change a level
 
@@ -94,7 +116,7 @@ If a search in a connected app needs approval, the employee stops. After you app
 
 ## Connected apps need permission too
 
-A connected account does not give access to every employee. Check **What it may do** for the employee, the resources that you granted, and the action card. Some narrow reads can run on a permission that you gave earlier. That permission never covers writing or publishing.
+A connected account does not give access to every employee. Check **What it may do** for the employee, the resources that you granted, and the action card. Connected-app actions start on **Ask**. Only after an authorized person explicitly selects **Auto** can eligible actions run without a card; action kinds held by the employee's rules still require approval. In a team workspace, only an owner or admin can enable Auto.
 
 A template, a skill or an automation does not skip these checks. See [Connections and tools](/docs/connections/).
 

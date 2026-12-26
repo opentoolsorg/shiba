@@ -38,7 +38,7 @@ const TEAM = "TACME01";
 const SECRET = "0123456789abcdef0123456789abcdef";
 const OWN_TOKEN = "xoxb-own-app-test-token";
 const SHARED_TOKEN = "xoxb-shared-test-token";
-const REQUIRED = "app_mentions:read,channels:history,channels:read,chat:write,groups:history,groups:read,im:history,im:read,users:read";
+const REQUIRED = "app_mentions:read,channels:history,channels:read,chat:write,groups:history,groups:read,im:history,im:read,users:read,users:read.email";
 const auth = { orgId: ORG, role: "owner", workspace: null, principal: null } as unknown as ResolvedOrgAuth;
 
 const BOTS = new Set(["UOWNBOT", "USHARED", "ULEO"]);
@@ -218,6 +218,7 @@ describe("an employee's own Slack app", () => {
     expect(manifest.display_information).toEqual({ name: "Mia from Acme", description: "Support" });
     expect(manifest.features.bot_user.display_name).toBe("Mia from Acme");
     expect(manifest.settings.event_subscriptions.request_url).toBe(`https://agents.example.com/api/slack/employees/${created.connection.id}/events`);
+    expect(manifest.settings.interactivity).toEqual({ is_enabled: true, request_url: `https://agents.example.com/api/slack/employees/${created.connection.id}/interact` });
     expect(created.manifest.toLowerCase()).not.toContain("shiba");
     expect(JSON.parse(new URL(created.createUrl).searchParams.get("manifest_json")!)).toEqual(manifest);
     const again = await (await setup(f, "/app", "POST", {})).json() as SlackEmployeeAppSetup;
@@ -494,6 +495,8 @@ describe("an employee's own Slack app", () => {
     const env = { REQUIRE_ACCESS: "1" } as unknown as Env;
     const open = (path: string) => isAuthenticated(new Request(`https://agents.example.com${path}`, { method: "POST" }), env);
     expect(open(`/api/slack/employees/sla_${"a".repeat(32)}/events`)).toBe(true);
+    expect(open(`/api/slack/employees/sla_${"a".repeat(32)}/interact`)).toBe(true);
+    expect(open(`/api/slack/employees/sla_${"a".repeat(32)}/interact/more`)).toBe(false);
     expect(open(`/api/slack/employees/sla_${"a".repeat(32)}`)).toBe(false);
     expect(open(`/api/custom-agents/x/slack/app`)).toBe(false);
   });

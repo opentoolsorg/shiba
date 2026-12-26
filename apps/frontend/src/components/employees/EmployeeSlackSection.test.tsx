@@ -20,6 +20,8 @@ function serve(...replies: Array<unknown | Response>) {
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     // The conversations of a connected employee have their own test.
     if (path.endsWith("/surfaces/slack/conversations")) return Response.json({ conversations: [], hidden: { count: 0, lastAt: null } });
+    // The app action level has its own test too.
+    if (path === "/api/employee-tools/cag-1/policy") return Response.json({ levels: [{ capabilityId: "mcp:shiba:integrations.execute", level: "auto" }] });
     calls.push({ path, method: init.method ?? "GET", workspace: new Headers(init.headers).get("X-Shiba-Workspace"), body: init.body ? JSON.parse(String(init.body)) : undefined });
     const reply = replies.shift();
     return reply instanceof Response ? reply : Response.json(reply);
@@ -31,11 +33,12 @@ const show = (workspaceId?: string) => render(<EmployeeSlackSection employeeId="
 
 describe("EmployeeSlackSection", () => {
   it("connects the employee's own Slack app with the two keys", async () => {
-    const calls = serve(state(), { connection: app, manifest: "{\"name\":\"Mia\"}", createUrl: "https://api.slack.com/apps?new_app=1", eventsUrl: "https://shiba.test/api/slack/employees/x/events" }, state([connected]));
+    const calls = serve(state(), { connection: app, manifest: "{\"name\":\"Mia\"}", createUrl: "https://api.slack.com/apps?new_app=1", eventsUrl: "https://shiba.test/api/slack/employees/x/events", interactUrl: "https://shiba.test/api/slack/employees/x/interact" }, state([connected]));
     show(`ws_${"c".repeat(24)}`);
     fireEvent.click(await screen.findByRole("button", { name: "Set up its Slack app" }));
     expect((await screen.findByRole("link", { name: "Open Slack with the app filled in" })).getAttribute("href")).toBe("https://api.slack.com/apps?new_app=1");
     expect((screen.getByLabelText("Request URL") as HTMLInputElement).value).toBe("https://shiba.test/api/slack/employees/x/events");
+    expect((screen.getByLabelText("Interactivity Request URL") as HTMLInputElement).value).toBe("https://shiba.test/api/slack/employees/x/interact");
     fireEvent.change(screen.getByLabelText(/Bot User OAuth Token/), { target: { value: " xoxb-test-token-1 " } });
     fireEvent.change(screen.getByLabelText(/Signing Secret/), { target: { value: "a".repeat(32) } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -56,7 +59,7 @@ describe("EmployeeSlackSection", () => {
   });
 
   it("keeps the typed keys and shows Slack's problem when the keys are wrong", async () => {
-    serve(state(), { connection: app, manifest: "{}", createUrl: "https://api.slack.com/apps", eventsUrl: "https://shiba.test/e" }, Response.json({ error: "Slack refused this bot token." }, { status: 422 }));
+    serve(state(), { connection: app, manifest: "{}", createUrl: "https://api.slack.com/apps", eventsUrl: "https://shiba.test/e", interactUrl: "https://shiba.test/i" }, Response.json({ error: "Slack refused this bot token." }, { status: 422 }));
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Set up its Slack app" }));
     fireEvent.change(await screen.findByLabelText(/Bot User OAuth Token/), { target: { value: "xoxb-test-token-1" } });
@@ -96,6 +99,17 @@ describe("EmployeeSlackSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Own Slack app in Acme" })).toBeNull());
     expect(calls.slice(1).map(({ method, body }) => [method, body])).toEqual([["PATCH", { useMyApps: true }], ["DELETE", undefined]]);
+  });
+
+  it("shows the app action level next to the apps setting, only for a team employee", async () => {
+    serve(state([connected]));
+    const team = show(`ws_${"c".repeat(24)}`);
+    expect((await screen.findByRole("radio", { checked: true })).textContent).toContain("Auto");
+    team.unmount();
+    serve(state([connected]));
+    show();
+    expect(await screen.findByRole("checkbox")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "App actions" })).toBeNull();
   });
 
   it("offers only Remove for an archived employee", async () => {

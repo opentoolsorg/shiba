@@ -349,6 +349,16 @@ describe("EmployeeRuntime agent delegation", () => {
     expect(intersected.levels?.["mcp:shiba:one"]).toBe("ask");
   });
 
+  it("keeps the parent's approval for refunds when the child lets refunds run", () => {
+    const execute = "mcp:shiba:integrations.execute", money = `${execute}:money`, message = `${execute}:message`;
+    const clamped = clampEmployeeRunToolContext({
+      employeeId: "emp-child", employeeVersion: 3, actorId: "owner@example.test", role: "member",
+      principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
+      allowed: [execute], resources: { [execute]: ["shopify"] }, levels: { [execute]: "auto", [money]: "auto", [message]: "ask" },
+    }, { permissionCeiling: [execute], resourceCeiling: { [execute]: ["shopify"] }, levelCeiling: { [execute]: "auto", [money]: "ask", [message]: "auto" } });
+    expect(clamped.levels).toEqual({ [execute]: "auto", [money]: "ask", [message]: "ask" });
+  });
+
   it("retries exactly once on the backup model when the primary returns empty text", async () => {
     const { parent } = fixture();
     vi.mocked(generateText)
