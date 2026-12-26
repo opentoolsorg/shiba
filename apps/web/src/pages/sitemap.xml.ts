@@ -40,6 +40,7 @@ export async function GET() {
 		{ path: '/features/' },
 		{ path: '/industries/' },
 		{ path: '/use-cases/' },
+		{ path: '/solutions/shopify/' },
 		{ path: '/research/' },
 		{ path: '/blog/', lastmod: newest(posts) },
 		{ path: '/privacy/' },
