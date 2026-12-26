@@ -3,7 +3,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /app/
-Disallow: /agents/
 Disallow: /mcp/
 
 # A bot-specific group replaces the * group, so the disallows repeat.
@@ -15,7 +14,6 @@ User-agent: Applebot-Extended
 Allow: /
 Disallow: /api/
 Disallow: /app/
-Disallow: /agents/
 Disallow: /mcp/
 
 Sitemap: https://tryshiba.dev/sitemap.xml

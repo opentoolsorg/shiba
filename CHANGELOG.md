@@ -202,6 +202,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Search engines can read the **Agents** page. An old rule in `robots.txt` blocked its address.
 - Sign-in and token requests to ChatGPT, Cursor, xAI, Google, Discord and Teams now have a time limit of 10 or 30 seconds. The read of a repository's `AGENTS.md` and small model checks have one too. Before, a service that did not answer could hold the request open.
 - If the connection to the Chrome queue fails, Shiba now cancels the waiting Chrome action. Before, Chrome could still do it up to two minutes later.
 - **Stop** in a chat now also ends the wait for your answer to a question. Before, Shiba kept waiting for up to 25 seconds. The question stays open, so you can still answer it.
