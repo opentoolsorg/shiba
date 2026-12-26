@@ -1,5 +1,5 @@
 import { legacyDashboardTargetForPath, mergeDashboardRedirectTarget } from "@shiba/shared";
-import { getAgentByName, routeAgentRequest } from "agents/routing";
+import { getAgentByName } from "agents/routing";
 import { orchestratorStub } from "../platform/do-resolver.js";
 import { handleAccessRequests } from "../access-requests-routes.js";
 import { handleActivity } from "../activity-routes.js";
@@ -327,6 +327,10 @@ export const handlers = {
   async workspaceFactsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../workspace-facts-routes.js")).handleWorkspaceFacts(request, env);
+  },
+  async peopleAccessResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../people-access-routes.js")).handlePeopleAccess(request, env);
   },
   async shareResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -827,6 +831,8 @@ export const handlers = {
   },
   async agents(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
+    // The only way to an agent. The SDK's `routeAgentRequest` also accepts `//agents/...`,
+    // which the team member policy and the owner check below do not see.
     if (url.pathname.startsWith("/agents/")) {
       // `coding-orchestrator` is the pre-rename URL kept for open tabs, the
       // desktop app and SDK clients; both are rewritten to the canonical path.
@@ -921,18 +927,8 @@ export const handlers = {
     }
     return null;
   },
-  async agentResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    const agentResponse = await routeAgentRequest(request, {
-      WorkOrchestrator: env.WorkOrchestrator,
-    });
-    if (agentResponse) {
-      return agentResponse;
-    }
-    // An `/api/*` URL that survived every handler is an API miss, not a
-    // page route — answer JSON instead of the marketing 404 HTML.
-    return null;
-  },
+  // An `/api/*` URL that survived every handler is an API miss, not a
+  // page route — answer JSON instead of the marketing 404 HTML.
   async apiMiss(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (url.pathname.startsWith("/api/")) {

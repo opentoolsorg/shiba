@@ -301,6 +301,7 @@ const ROUTES: RouteCase[] = [
   get("/api/waitlist", 401, "waitlist: only POST is public"),
   get("/api/admin/waitlist", 401, "waitlist admin — gated"),
   get("/api/admin/flags", 401, "flag registry admin — gated"),
+  get("/api/admin/people-access", 401, "phones and connected apps of every person — gated"),
   post("/api/waitlist", 403, "PUBLIC POST but Origin header required"),
   post("/api/guest/open", 403, "PUBLIC POST but Origin header required"),
   get("/api/access-requests", 401, "access requests: only POST is public"),

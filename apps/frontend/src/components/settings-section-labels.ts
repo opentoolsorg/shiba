@@ -141,7 +141,7 @@ export const SETTINGS_ADVANCED_GROUPS: readonly { heading: string; links: readon
       { id: "workspace-facts", label: "Workspace facts", words: "slack notes", only: "personal" },
       { id: "environments", label: "Environments", words: "status checks configuration", only: "personal" },
       { id: "deployment", label: "Deployment", words: "host experimental kill switches flags", only: "personal" },
-      { id: "admin", label: "Admin", words: "operator console tables", only: "personal" },
+      { id: "admin", label: "Admin", words: "operator console tables revoke phones devices apps people", only: "personal" },
     ],
   },
 ];

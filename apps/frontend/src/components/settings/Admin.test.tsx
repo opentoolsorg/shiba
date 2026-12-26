@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 const route = (workspaces: unknown[], tables: unknown[]) => async (input: RequestInfo | URL) =>
-  String(input).endsWith("/workspaces") ? Response.json({ workspaces }) : Response.json({ tables });
+  String(input).endsWith("/people-access") ? Response.json({ devices: [], apps: [] }) : String(input).endsWith("/workspaces") ? Response.json({ workspaces }) : Response.json({ tables });
 
 describe("AdminSettings", () => {
   it("shows workspaces and table sizes under column headers with a team link", async () => {

@@ -181,6 +181,20 @@ async function member(f: ReturnType<typeof fixture>) {
 }
 
 describe("full Worker ingress for restricted native team members", () => {
+  it.each(["/", "//", "///"])("refuses the operator's agent behind %s", async (slashes) => {
+    const f = fixture(), m = await member(f);
+    // The SDK router ignores empty path parts, so it would accept each of these paths.
+    routing.routeAgentRequest.mockResolvedValue(new Response("operator chat"));
+    const response = await worker.fetch(
+      new Request(`${BASE}${slashes}agents/work-orchestrator/${encodeURIComponent(OWNER)}/get-messages`, {
+        headers: { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId },
+      }),
+      f.env,
+    );
+    expect(await response.text()).not.toContain("operator chat");
+    expect(response.ok).toBe(false);
+    expect(routing.getAgentByName).not.toHaveBeenCalled();
+  });
   it("routes funded text through native member policy without a legacy orchestrator or implicit billing", async () => {
     const f = fixture(), m = await member(f);
     const anonymousProbe = await worker.fetch(request("/api/__shiba_preview_auth_probe__"), f.env);

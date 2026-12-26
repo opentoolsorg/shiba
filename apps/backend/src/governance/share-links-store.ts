@@ -112,7 +112,9 @@ export async function resolveShareLinkByToken(
     access: "view",
   });
   if (!access.allowed) return null;
-  return row;
+  // An owner who turns public links off also ends the links that exist.
+  const policy = await getWorkspaceSharingPolicy(env, row.workspaceId, row.createdBy);
+  return policy.publicLinksAllowed ? row : null;
 }
 
 export async function revokeShareLink(

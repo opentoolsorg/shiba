@@ -42,3 +42,6 @@ fi
 if [ "${VERIFY_AGENT_LIFECYCLE:-0}" = 1 ]; then
   VERIFY_AGENT_LIFECYCLE_MOCK=1 VERIFY_APP_URL="http://127.0.0.1:$PORT" node "$SCRIPT_DIR/drive-agent-lifecycle.ts"
 fi
+
+# Exercise the built public Shopify page at real phone viewports, with network blocked.
+node "$SCRIPT_DIR/drive-shopify-mobile.ts"

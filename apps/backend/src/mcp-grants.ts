@@ -88,6 +88,25 @@ export async function revokeMcpGrant(env: AuditEnv, input: { userId: string; gra
   return false;
 }
 
+/** The connected apps of every person that still work. The caller must be a deployment operator. */
+export async function listAllMcpGrants(env: AuditEnv): Promise<McpGrantRow[]> {
+  await ensureSchema(env);
+  const result = await env.AGENT_AUDIT.prepare(
+    `SELECT * FROM mcp_grants WHERE revoked_at IS NULL ORDER BY user_id, updated_at DESC`,
+  ).all<Record<string, unknown>>();
+  return (result.results ?? []).map(rowToGrant).filter((row): row is McpGrantRow => row !== null);
+}
+
+/** Ends a connected app of any person. The caller must be a deployment operator. Returns its owner, or null when nothing changed. */
+export async function revokeMcpGrantAsOperator(env: AuditEnv, grantId: string): Promise<string | null> {
+  await ensureSchema(env);
+  const now = Date.now();
+  const row = await env.AGENT_AUDIT.prepare(
+    `UPDATE mcp_grants SET revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL RETURNING user_id`,
+  ).bind(now, now, grantId).first<{ user_id: string }>();
+  return row?.user_id ?? null;
+}
+
 export async function upsertOAuthMcpGrant(
   env: AuditEnv,
   input: {
