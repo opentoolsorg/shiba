@@ -1,0 +1,34 @@
+---
+import { ACCESS_URL } from '../../data/site-navigation';
+import type { AGENT_TEAMS } from '../../data/agent-teams';
+import type { Agent } from '../../lib/agents';
+import { crew } from '../../lib/crew';
+
+/** One ready team for a kind of business: its faces, its agents and one button. */
+interface Props {
+	team: (typeof AGENT_TEAMS)[number];
+	members: Agent[];
+}
+const { team, members } = Astro.props;
+---
+
+<li class="tcard" style={`--tone:var(--tint-${team.coat})`} data-find={[team.name, team.text, ...members.map((m) => m.name)].join(' ').toLowerCase()}>
+	<div class="faces" aria-hidden="true">{members.map((m) => <span style={`--face:var(--tint-${m.coat})`} set:html={crew({ coat: m.coat, head: true })} />)}</div>
+	<h3>{team.name}</h3>
+	<ul>{members.map((m) => <li><a href={m.href}>{m.name}</a></li>)}</ul>
+	<a class="btn small use" href={ACCESS_URL} aria-label={`Use this team: ${team.name}`}>Use this team</a>
+</li>
+
+<style>
+	.tcard { display: flex; flex-direction: column; align-items: flex-start; padding: clamp(18px, 1.8vw, 24px); border-radius: 28px; background: var(--tone); }
+	.tcard .faces { display: flex; padding-left: 10px; }
+	.tcard .faces span { display: grid; place-items: center; width: 56px; height: 56px; margin-left: -10px; padding: 5px; border: 3px solid var(--tone); border-radius: 50%; background: var(--face); }
+	.tcard .faces :global(.crew *) { animation: none; }
+	.tcard h3 { margin-top: .9rem; font-size: clamp(1.3rem, 1.7vw, 1.5rem); line-height: 1.14; letter-spacing: -.035em; font-weight: 550; text-wrap: balance; }
+	.tcard ul { display: grid; margin: .5rem 0 1.1rem; padding: 0; list-style: none; }
+	.tcard li a { display: inline-flex; align-items: center; min-height: 34px; color: var(--tint-ink); text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+	.tcard .use { margin-top: auto; background: var(--card); color: var(--ink); }
+	@media (hover: hover) { .tcard li a:hover { color: var(--ink); text-decoration-color: currentColor; } .tcard .use:hover { background: var(--ink); color: var(--page); } }
+	@media (max-width: 640px), (pointer: coarse) { .tcard li a { min-height: 44px; } }
+	@media (max-width: 640px) { .tcard { border-radius: 24px; } }
+</style>

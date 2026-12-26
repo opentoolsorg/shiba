@@ -8,12 +8,12 @@ const links = [
 	{ href: '/', label: 'Home', text: 'What Shiba is, on one page.', coat: 'main' },
 	{ href: '/docs/overview/', label: 'Docs', text: 'Guides to use Shiba, and to run it yourself.', coat: 'research' },
 	{ href: '/features/', label: 'Features', text: 'Every part, in one list.', coat: 'operations' },
-	{ href: '/marketplace/', label: 'Marketplace', text: 'Employees, skills and tools to start from.', coat: 'sales' },
+	{ href: '/agents/', label: 'Agents', text: 'Pick one for the job.', coat: 'sales' },
 	{ href: '/blog/', label: 'Blog', text: 'Product notes and guides.', coat: 'marketing' },
 ] as const;
 ---
 
-<MarketingPage fresh title="Page not found | Shiba" description="This page does not exist or has moved. Go to the Shiba home page, docs, features, marketplace, or blog." path="/404/" noindex>
+<MarketingPage fresh title="Page not found | Shiba" description="This page does not exist or has moved. Go to the Shiba home page, docs, features, agents, or blog." path="/404/" noindex>
 	<PageTop title="Page not found." lead="This page does not exist, or it has moved. Check the address, or start from one of these pages." coat="research" state="thinking" cta={false} />
 	<section class="tight">
 		<nav class="wrap rows" aria-label="Suggested pages">

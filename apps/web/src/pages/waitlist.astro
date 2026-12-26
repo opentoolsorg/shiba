@@ -2,13 +2,10 @@
 import '../styles/crew.css';
 import Crew from '../components/crew/Crew.astro';
 import { SETUP_PRICE } from '../data/custom-agents';
-import { APP_URL } from '../data/site-navigation';
+import { ACCESS_URL } from '../data/site-navigation';
 import MarketingPage from '../layouts/MarketingPage.astro';
 
 const description = 'Join the Shiba early access list, and we will email you when the plans go on sale. You can also run Shiba yourself today. It is open source.';
-
-/** The way into the app. The list does not open it. */
-const ACCESS_URL = new URL('/app/?access=request', APP_URL).href;
 
 // The values are the ones that `/api/waitlist` accepts.
 const choices = [
@@ -146,7 +143,7 @@ const schema = [
           <div class="cheer"><Crew coat="main" state="love" /></div>
           <h2>You are on the list.</h2>
           <p>We will email you with Shiba news. This list does not open the app. To try Shiba, ask for access in the app. Access is by invitation, so we cannot promise it.</p>
-          <div class="row"><a class="btn" href={ACCESS_URL}>Ask for access</a><a class="btn quiet" href="/use-cases/">See what Shiba does</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div>
+          <div class="row"><a class="btn" href={ACCESS_URL}>Ask for access</a><a class="btn quiet" href="/agents/">See what Shiba does</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div>
         </div>
       </div>
 

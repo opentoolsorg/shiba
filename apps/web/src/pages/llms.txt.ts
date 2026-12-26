@@ -46,9 +46,8 @@ export async function GET() {
 - Why self-host AI employees: ${SITE}/why-shiba/
 - Shiba for teams (your own Cloudflare account and model keys, approvals and receipts, ways to run it): ${SITE}/for-teams/
 - Shiba compared with Viktor (hosting, keys, approval, records, license and upkeep): ${SITE}/compare/viktor/
-- Employee role templates: ${SITE}/employees/
+- Agents (each job and employee template in one list, and ready teams by kind of business; jobs are in early access): ${SITE}/agents/
 - Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/
-- Use cases by job (each one with its limits, in early access): ${SITE}/use-cases/
 - Use cases by kind of business: ${SITE}/industries/
 - Research notes: ${SITE}/research/
 - Security overview: ${SITE}/security/

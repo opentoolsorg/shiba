@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { USE_APPS, USE_CASES, USE_GROUPS } from '../src/data/use-cases.ts';
+import { USE_APPS, USE_CASES } from '../src/data/use-cases.ts';
 
 const SLUGS = [
 	'ads',
@@ -47,10 +47,6 @@ test('no job is marked live before its live test', () => {
 
 test('each job has what its page needs', () => {
 	for (const entry of USE_CASES) {
-		assert.ok(
-			USE_GROUPS.some((group) => group.id === entry.group),
-			`${entry.slug} group`,
-		);
 		assert.ok(
 			words(entry).every((text) => text.trim() !== ''),
 			`${entry.slug} has an empty text`,

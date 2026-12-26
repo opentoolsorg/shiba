@@ -53,7 +53,7 @@ How to use this file:
 - The website has a Connectors page at `/connectors/` with search, filters and a page for each app. Each app shows its real state: built in, short setup, or ask for it. A form opens an app request on GitHub.
 - The website has a page for each of 13 jobs at `/use-cases/`. Each page shows what you give, what you get, what Shiba asks before, and what it cannot do yet. All of them are early access.
 - The website has a Custom agents page at `/custom-agents/`. It shows two ways to start: a small team takes a plan, and a big team works with a Shiba engineer. The home and Pricing pages link to it.
-- The website header has five entries: Product, Employees, Use cases, Pricing and Resources. Each menu has named groups with a picture for each part, and the header is centred. **Connectors** and **Custom agents** are in the Product menu.
+- The website header has five entries: Product, Agents, For teams, Pricing and Resources. Each menu has named groups with a picture for each part, and the header is centred. **Connectors** and **Custom agents** are in the Product menu.
 - The Pricing page has more detail: a slider for your team size, what each plan includes, the three costs, a table of all parts, and what is not ready yet. The prices did not change.
 - The early access page asks what you want: try Shiba, a plan for your team, or help build it. It also shows three ways to start without the list.
 - The dark theme of the website and docs has new neutral colours, with a clear step between the page and its cards. The theme button changes between light and dark only.
@@ -283,6 +283,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website has one Agents page at `/agents/`. It joins the Employees page, the list of use cases and the employee templates: 48 agents in six groups, and 14 ready teams by kind of business. Visitors can search, and pick a group. Each card says if the agent is in early access or a preview. `/employees/` and the list at `/use-cases/` redirect to it, and the page of each job keeps its address. Marketplace is now in the Resources menu.
 - If the public API fails for an unexpected reason, the server log now names the failed operation, for example `Runs.list > Runs.read`. Before, it named only the API.
 - `pnpm run bootstrap` asks fewer questions. It finds your Cloudflare account, `workers.dev` subdomain and hostname from the sign-in, keeps optional features at their defaults, and uses a locked deploy for a new installation behind Cloudflare Access. `pnpm run bootstrap --advanced` asks every question.
 - The website sitemap lists the API reference home only, not each API page. The website has one sitemap, `/sitemap.xml`, and the addresses of the second one redirect to it. The copies of the website on `pages.dev` tell search engines not to index them. The footer and `llms.txt` link to the page that compares Shiba with Viktor, and that page starts with a direct answer.

@@ -1,0 +1,289 @@
+---
+import { Search01Icon } from '@hugeicons/core-free-icons';
+import '../../styles/crew.css';
+import AgentCard from '../../components/agents/AgentCard.astro';
+import TeamCard from '../../components/agents/TeamCard.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
+import PageTop from '../../components/site/PageTop.astro';
+import { AGENT_TEAMS } from '../../data/agent-teams';
+import { CREW } from '../../data/crew';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import { agentNamed, groupedAgents, loadAgents } from '../../lib/agents';
+import { crew } from '../../lib/crew';
+import { renderIconSvg } from '../../lib/icon-svg';
+
+/** Cards of one group that show before the visitor opens it. */
+const FIRST = 6;
+const agents = loadAgents();
+const groups = groupedAgents(agents);
+const teams = AGENT_TEAMS.map((team) => ({ team, members: team.agents.map((slug) => agentNamed(agents, slug)) }));
+// Roles that have no crew member of their own yet. Their ids are published links.
+const alsoInPreview = [
+	{ id: 'design', name: 'Design', text: 'User flows, interface copy and design notes, before the team builds.' },
+	{ id: 'product', name: 'Product', text: 'Product briefs, scope options and acceptance checks, from customer evidence.' },
+	{ id: 'qa-testing', name: 'QA and testing', text: 'What passed, what failed, and the steps to see it again.' },
+];
+const title = 'AI agents for sales, marketing, support and more | Shiba';
+const description = `${agents.size} AI agents, each for one kind of job, and ${teams.length} ready teams by kind of business. See how each one works before you start.`;
+---
+
+<MarketingPage
+	fresh
+	title={title}
+	description={description}
+	path="/agents/"
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Agents', path: '/agents/' }]}
+	schema={{
+		'@context': 'https://schema.org',
+		'@type': 'CollectionPage',
+		name: title,
+		description,
+		url: 'https://tryshiba.dev/agents/',
+		mainEntity: {
+			'@type': 'ItemList',
+			numberOfItems: agents.size,
+			itemListElement: groups.flatMap((group) => group.agents).map((agent, index) => ({ '@type': 'ListItem', position: index + 1, name: agent.name, url: `https://tryshiba.dev${agent.href}` })),
+		},
+	}}
+>
+	<PageTop title="Pick an agent for the job." lead="Each agent does one kind of work. Open a card to see how it works, and what it cannot do." state="asking" cta={false} />
+
+	<div class="wrap finder" data-agents>
+		<div class="bar">
+			<div class="tabs" role="tablist" aria-label="Show">
+				<button type="button" role="tab" id="tab-agents" aria-controls="panel-agents" aria-selected="true">Agents <span data-count="agents">{agents.size}</span></button>
+				<button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" tabindex="-1">Teams by business <span data-count="teams">{teams.length}</span></button>
+			</div>
+			<label class="search">
+				<span class="sr-only">Search agents and teams</span>
+				<span class="glass" set:html={renderIconSvg(Search01Icon)} />
+				<input type="search" data-search placeholder="Search: report, invoice, reviews…" autocomplete="off" spellcheck="false" maxlength="80" />
+			</label>
+			<a class="btn quiet" href="/docs/employees/">Make your own</a>
+		</div>
+		<div class="chips" role="group" aria-label="Kind of work" data-chips>
+			<button type="button" data-group="" aria-pressed="true">All</button>
+			{groups.map((group) => <button type="button" data-group={group.id} aria-pressed="false">{group.name} <span>{group.agents.length}</span></button>)}
+		</div>
+		<p class="sr-only" role="status" data-status></p>
+
+		<div id="panel-agents" role="tabpanel" aria-labelledby="tab-agents">
+			<p class="fine key"><b>Early access</b> means that we are still building it. <b>Preview</b> means that you can add it, and we are still testing it.</p>
+			<div class="kinds">
+				{groups.map((group) => (
+					<section class="kind" aria-labelledby={`group-${group.id}`} data-section={group.id}>
+						<div class="ghead">
+							<h2 id={`group-${group.id}`}>{group.name}</h2>
+							{group.agents.length > FIRST && <button type="button" class="btn quiet small more" data-more={group.id} aria-label={`Show all ${group.agents.length} ${group.name} agents`}>Show all {group.agents.length}</button>}
+						</div>
+						<ul class="grid">{group.agents.map((agent, index) => <AgentCard agent={agent} extra={index >= FIRST} />)}</ul>
+					</section>
+				))}
+			</div>
+		</div>
+
+		<div id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
+			<p class="fine key">Shiba is open by invitation. With no account, “Use this team” opens the form to ask for access. See also <a href="/industries/">the work of each industry</a>.</p>
+			<ul class="grid">{teams.map((entry) => <TeamCard team={entry.team} members={entry.members} />)}</ul>
+		</div>
+
+		<div class="empty" data-empty hidden>
+			<div class="who" set:html={crew({ coat: 'main', state: 'thinking' })} />
+			<h2>No match for that.</h2>
+			<p>Try a shorter word, or see all agents and teams.</p>
+			<button type="button" class="btn" data-clear>Clear the search</button>
+		</div>
+	</div>
+
+	<section id="crew" class="crewpart" aria-labelledby="crew-title">
+		<div class="wrap">
+			<div class="top"><h2 id="crew-title">Meet the crew.</h2><p class="lead">Each kind of work has a face, and a clear place where it stops.</p></div>
+			<div class="roster">
+				{CREW.map((c) => (
+					<article id={c.id} style={`--tone:var(--tint-${c.id})`}>
+						<button type="button" class="pet" aria-label={`Pet ${c.name}`} set:html={crew({ coat: c.id })} />
+						<div>
+							<h3>{c.name}{c.soon && <>{' '}<span class="tag w">Preview</span></>}</h3>
+							<p class="lead">{c.line}</p>
+							<ul>{c.does.map((job) => <li>{job}</li>)}</ul>
+							<p class="stops"><b>Where it stops</b>{c.stop}</p>
+						</div>
+					</article>
+				))}
+			</div>
+			<h3 class="alsotitle">Also in preview</h3>
+			<div class="also">
+				{alsoInPreview.map((role) => (
+					<article id={role.id}>
+						<span class="face" set:html={crew({ coat: 'main', head: true })} />
+						<div><h4>{role.name}</h4><p>{role.text}</p></div>
+					</article>
+				))}
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-label="Templates and custom roles">
+		<div class="wrap split3">
+			<div>
+				<h2>Four are built in.</h2>
+				<p>Marketing, Operations, Research and Engineering come with Shiba as core templates. To add one, <a href="https://app.tryshiba.dev/tasks/">open the app</a>.</p>
+			</div>
+			<div>
+				<h2>The rest are yours to shape.</h2>
+				<p>For sales, support, design, product or QA, start from an example. Then <a href="/docs/employees/">write your own instructions</a>.</p>
+			</div>
+			<div>
+				<h2>A role is not a permission.</h2>
+				<p>It connects no account by itself. No code or file task starts before a person approves it. See <a href="/docs/approval-gates/">what needs a yes</a>.</p>
+			</div>
+		</div>
+	</section>
+
+	<PageEnd title="Not on the list?" lead="Bring the job to a demo. We show you how to make your own agent." />
+</MarketingPage>
+
+<script>
+	import { initTabs } from '../../lib/tabs';
+
+	const box = document.querySelector<HTMLElement>('[data-agents]')!;
+	const input = box.querySelector<HTMLInputElement>('[data-search]')!;
+	const chipRow = box.querySelector<HTMLElement>('[data-chips]')!;
+	const chips = [...chipRow.querySelectorAll<HTMLButtonElement>('button')];
+	const sections = [...box.querySelectorAll<HTMLElement>('[data-section]')].map((el) => ({ el, id: el.dataset.section!, cards: [...el.querySelectorAll<HTMLElement>('[data-find]')] }));
+	const teamsPanel = box.querySelector<HTMLElement>('#panel-teams')!;
+	const teams = [...teamsPanel.querySelectorAll<HTMLElement>('[data-find]')];
+	const empty = box.querySelector<HTMLElement>('[data-empty]')!;
+	const status = box.querySelector<HTMLElement>('[data-status]')!;
+
+	const params = new URLSearchParams(location.search);
+	let group = chips.some((chip) => chip.dataset.group === params.get('group')) ? params.get('group')! : '';
+	let onTeams = false;
+	input.value = (params.get('q') ?? '').slice(0, 80);
+
+	/** Shows the cards that match, and returns how many. */
+	const filter = (cards: HTMLElement[], words: string[]) =>
+		cards.filter((card) => {
+			card.hidden = !words.every((word) => card.dataset.find!.includes(word));
+			return !card.hidden;
+		}).length;
+	const put = (key: string, count: number) => { box.querySelector(`[data-count="${key}"]`)!.textContent = String(count); };
+
+	function show(say = true): void {
+		const query = input.value.trim(), words = query.toLowerCase().split(/\s+/).filter(Boolean);
+		let all = 0, shown = 0;
+		for (const { el, id, cards } of sections) {
+			const found = filter(cards, words), open = !group || group === id;
+			all += found;
+			if (open) shown += found;
+			el.hidden = !open || !found;
+			el.toggleAttribute('data-all', !!group || words.length > 0);
+			chips.find((chip) => chip.dataset.group === id)!.querySelector('span')!.textContent = String(found);
+		}
+		const foundTeams = filter(teams, words);
+		put('agents', all);
+		put('teams', foundTeams);
+		for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.group === group));
+		chipRow.hidden = onTeams;
+		const count = onTeams ? foundTeams : shown;
+		empty.hidden = count > 0;
+		if (say) status.textContent = `${count} ${onTeams ? (count === 1 ? 'team' : 'teams') : count === 1 ? 'agent' : 'agents'}`;
+	}
+	function change(): void {
+		show();
+		const next = new URLSearchParams();
+		if (onTeams) next.set('tab', 'teams');
+		else if (group) next.set('group', group);
+		if (input.value.trim()) next.set('q', input.value.trim());
+		history.replaceState(null, '', `${location.pathname}${next.size ? `?${next}` : ''}`);
+	}
+
+	const tabs = initTabs(box, (panel) => { onTeams = panel === teamsPanel; change(); });
+	if (params.get('tab') === 'teams') tabs.open(1);
+	else show(false);
+
+	input.addEventListener('input', change);
+	for (const chip of chips) chip.addEventListener('click', () => { group = chip.dataset.group!; change(); });
+	for (const more of box.querySelectorAll<HTMLButtonElement>('[data-more]')) {
+		more.addEventListener('click', () => {
+			group = more.dataset.more!;
+			change();
+			// The other groups go away, so start again at the top of the list.
+			chips.find((chip) => chip.dataset.group === group)!.focus({ preventScroll: true });
+			box.scrollIntoView({ block: 'start' });
+		});
+	}
+	box.querySelector('[data-clear]')!.addEventListener('click', () => { input.value = ''; group = ''; change(); input.focus(); });
+</script>
+
+<style>
+	.finder { scroll-margin-top: 96px; }
+	.bar { display: flex; flex-wrap: wrap; gap: 10px; }
+	.tabs { display: flex; padding: 5px; border-radius: 99px; background: var(--panel); }
+	.tabs button { min-height: 46px; padding: 0 1.15rem; border: 0; border-radius: 99px; background: none; color: var(--ink); font-weight: 560; white-space: nowrap; transition: background .15s ease; }
+	.tabs [aria-selected='true'] { background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+	.tabs span, .chips span { margin-left: .3rem; color: var(--muted); font-size: .88em; font-weight: 400; font-variant-numeric: tabular-nums; }
+	.search { position: relative; display: flex; flex: 1 1 260px; }
+	.glass { position: absolute; top: 50%; left: 20px; display: inline-flex; width: 20px; height: 20px; color: var(--muted); transform: translateY(-50%); pointer-events: none; }
+	.glass :global(svg) { width: 20px; height: 20px; stroke-width: 1.7; }
+	.search input { width: 100%; min-height: 56px; padding: 0 1.2rem 0 3.2rem; border: 1px solid var(--input-border); border-radius: 99px; background: var(--card); color: var(--ink); font: inherit; }
+	.search input::placeholder { color: var(--muted); opacity: 1; }
+	.bar .btn { min-height: 56px; }
+	.tabs button:focus-visible, .chips button:focus-visible, .search input:focus-visible { border-radius: 99px; }
+
+	.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+	.chips button { min-height: 44px; padding: 0 1.05rem; border: 0; border-radius: 99px; background: var(--panel); color: var(--ink); white-space: nowrap; transition: background .15s ease, transform .16s var(--out); }
+	.chips button:active { transform: scale(.97); }
+	.chips [aria-pressed='true'] { background: var(--ink); color: var(--page); }
+	.chips [aria-pressed='true'] span { color: inherit; }
+	.key { margin: 1.4rem 0 1.6rem; }
+	.key b { color: var(--ink); font-weight: 560; }
+
+	/* A gap, not a margin: a hidden group leaves no space. */
+	.kinds { display: grid; gap: clamp(34px, 4vw, 54px); }
+	.kind { padding: 0; }
+	.ghead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; margin-bottom: .7rem; }
+	.ghead h2 { font-size: clamp(1.6rem, 2.4vw, 2rem); }
+	[data-all] .more { display: none; }
+	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+
+	/* Without a script the page shows every agent and every team. */
+	:global(html:not(.nav-js)) :is(.bar, .chips, .more) { display: none; }
+	:global(html:not(.nav-js)) #panel-teams[hidden] { display: block !important; margin-top: 54px; }
+	:global(html.nav-js) .kind:not([data-all]) :global([data-extra]) { display: none; }
+
+	.empty { display: grid; justify-items: center; gap: .6rem; padding: 40px 24px 48px; border-radius: 30px; background: var(--panel); text-align: center; }
+	.empty .who { width: 150px; }
+	.empty h2 { font-size: 1.8rem; }
+	.empty p { margin-bottom: .8rem; color: var(--muted); }
+
+	.crewpart { scroll-margin-top: 40px; }
+	.roster h3 { font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.05; letter-spacing: -.046em; font-weight: 550; }
+	.roster ul { list-style: disc; }
+	.alsotitle { margin: 2.4rem 0 1rem; font-size: 1.5rem; }
+	.also { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+	.also article { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 1rem; align-items: start; padding: 1.2rem 1.3rem; border-radius: 24px; background: var(--panel); scroll-margin-top: 100px; }
+	.also h4 { margin: 0; font-size: 1.25rem; font-weight: 560; }
+	.also p { margin-top: .25rem; color: var(--muted); font-size: 1rem; line-height: 1.45; }
+	/* Old links to one role still show which one they opened. */
+	:is(.roster, .also) article:target { outline: 3px solid var(--link); outline-offset: 3px; }
+
+	@media (hover: hover) { .chips button:not([aria-pressed='true']):hover { background: var(--line); } }
+	@media (max-width: 1040px) { .search { order: 3; flex-basis: 100%; } .bar .btn { margin-left: auto; } }
+	@media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .also { grid-template-columns: minmax(0, 1fr); } }
+	@media (max-width: 640px) {
+		.grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+		.bar { gap: 8px; }
+		.tabs { flex: 1 1 100%; }
+		.tabs button { flex: 1 1 auto; padding-inline: .7rem; }
+		.search { order: 0; }
+		.search input { min-height: 50px; }
+		.bar .btn { order: 4; flex: 1 1 100%; min-height: 48px; }
+		/* One line, moved with a finger, so the cards start on the first screen. */
+		.chips { flex-wrap: nowrap; margin-inline: -14px; padding: 3px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+		.chips::-webkit-scrollbar { display: none; }
+		.chips button { flex: none; }
+		.roster h3 { min-height: 2.2rem; padding-right: 112px; }
+	}
+	@media (prefers-reduced-motion: reduce) { .chips button, .tabs button { transition: none; } }
+</style>
