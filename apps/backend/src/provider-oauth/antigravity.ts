@@ -96,9 +96,9 @@ function extractProjectId(data: Record<string, unknown> | undefined): string | u
   return undefined;
 }
 
-async function loadCodeAssistProject(accessToken: string): Promise<string | undefined> {
+async function loadCodeAssistProject(accessToken: string, signal = AbortSignal.timeout(10_000)): Promise<string | undefined> {
   const response = await fetch(`${PROD_API}/${API_VERSION}:loadCodeAssist`, {
-    signal: AbortSignal.timeout(10_000),
+    signal,
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -113,21 +113,31 @@ async function loadCodeAssistProject(accessToken: string): Promise<string | unde
   return extractProjectId(data);
 }
 
-/** Google creates the project in the background, so an answer that is not `done` is asked for again. */
+/** Retry explicit in-progress responses, but if a mutation's outcome is unknown, only look up the project. */
 const onboardProject = Effect.fn("Antigravity.onboardProject")(function* (accessToken: string) {
+  let lookupOnly = false;
   for (let attempt = 0; attempt < 5; attempt++) {
     if (attempt > 0) yield* Effect.sleep("2 seconds");
+    if (lookupOnly) {
+      const projectId = yield* tryRunPromise((signal) => loadCodeAssistProject(accessToken, signal)).pipe(
+        Effect.timeout("10 seconds"),
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (projectId) return projectId;
+      continue;
+    }
     const answer = yield* tryRunPromise((signal) => askForProject(accessToken, signal)).pipe(
       Effect.timeout("10 seconds"),
-      // A lost answer is asked for again too: the same request also reads the progress.
-      Effect.orElseSucceed(() => "again" as const),
+      // A lost acknowledgement may mean the project was already created. Do not repeat the POST.
+      Effect.orElseSucceed(() => "unknown" as const),
     );
-    if (answer !== "again") return answer.projectId;
+    if (answer === "unknown") lookupOnly = true;
+    else if (answer !== "again") return answer.projectId;
   }
   return undefined;
 });
 
-async function askForProject(accessToken: string, signal: AbortSignal): Promise<"again" | { projectId: string | undefined }> {
+async function askForProject(accessToken: string, signal: AbortSignal): Promise<"again" | "unknown" | { projectId: string | undefined }> {
   const response = await fetch(`${DAILY_API}/${API_VERSION}:onboardUser`, {
     signal,
     method: "POST",
@@ -142,9 +152,14 @@ async function askForProject(accessToken: string, signal: AbortSignal): Promise<
       metadata: { ide_type: "ANTIGRAVITY", ide_name: "antigravity", ide_version: "2.5.5" },
     }),
   });
-  if (!response.ok) return response.status === 429 || response.status >= 500 ? "again" : { projectId: undefined };
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  return data.done === true ? { projectId: extractProjectId(data.response as Record<string, unknown> | undefined) } : "again";
+  if (response.status === 429) return "again";
+  if (response.status === 408 || response.status >= 500) return "unknown";
+  if (!response.ok) return { projectId: undefined };
+  const data = (await response.json()) as Record<string, unknown> | null;
+  if (data?.done === false) return "again";
+  if (data?.done !== true) return "unknown";
+  const projectId = extractProjectId(data.response as Record<string, unknown> | undefined);
+  return projectId ? { projectId } : "unknown";
 }
 
 async function discoverProjectId(accessToken: string): Promise<string | undefined> {
