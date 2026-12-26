@@ -1,10 +1,11 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { MAX_COMMAND_RECEIPTS, stableHash } from "@shiba/shared";
+import { MAX_COMMAND_RECEIPTS } from "@shiba/shared";
 import { ShibaApiV1 } from "@shiba/shared/api/v1";
 import { tryRunPromise } from "../../effect/runtime.js";
 import { agentCliCatalog } from "../../harness/catalog.js";
 import { videoCapabilityForUser } from "../../tools/video-gen.js";
+import { modelProviders } from "../../v1/model-providers.js";
 import { CurrentPrincipal, WorkerEnv } from "./services.js";
 
 const OPERATIONS = [
@@ -25,7 +26,7 @@ const OPERATIONS = [
 
 export const SystemGroupLive = HttpApiBuilder.group(ShibaApiV1, "system", (handlers) =>
   Effect.succeed(handlers
-    .handle("capabilities", () => Effect.gen(function* () {
+    .handle("capabilities", Effect.fn("System.capabilities")(function* () {
       const env = yield* WorkerEnv;
       const principal = yield* CurrentPrincipal;
       const catalog = agentCliCatalog(env);
@@ -41,22 +42,9 @@ export const SystemGroupLive = HttpApiBuilder.group(ShibaApiV1, "system", (handl
           credentialOverlapHours: 0, attachmentMaxBytes: 0, commandReceiptMaxCount: MAX_COMMAND_RECEIPTS },
       };
     }))
-    .handle("modelProviders", () => Effect.gen(function* () {
+    .handle("modelProviders", Effect.fn("System.modelProviders")(function* () {
       const env = yield* WorkerEnv;
-      const catalog = agentCliCatalog(env);
-      const models = [...new Set(catalog.map((entry) => entry.defaultModel))].map((id) => ({
-        id, name: id, provider: id.split("/")[0] ?? "unknown",
-      }));
-      const providers = ["openai", "anthropic", "google", "xai", "deepseek", "openrouter"].flatMap((provider) => {
-        const model = models.find((entry) => entry.provider === provider);
-        return model ? [{ provider, label: provider, defaultModelId: model.id }] : [];
-      });
-      return {
-        ok: true as const, modelConfigurationRevision: stableHash(models), providers, models,
-        runConfig: { defaultModelId: env.CODING_MODEL || catalog[0]?.defaultModel || "unconfigured",
-          defaultReasoning: "off", defaultSpeed: "standard", defaultsVersion: 1, providerMappingsVersion: 1,
-          modelFallbackIds: [], reasoningOptions: [], speedOptions: ["standard"] },
-      };
+      return { ok: true as const, ...modelProviders(agentCliCatalog(env), env.CODING_MODEL) };
     }))
     .handle("operation", () =>
       Effect.fail({ ok: false as const, error: "not_implemented" as const, detail: "Command receipts are not exposed by the orchestrator read API." }))));

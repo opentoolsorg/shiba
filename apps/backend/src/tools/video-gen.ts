@@ -105,25 +105,24 @@ export class GoogleVideoBackend implements VideoGenerationBackend {
 
 export interface VideoContext { runId: string; userId: string; workspaceId: string }
 
-interface VideoPolling { wait?: () => Promise<void>; maxPolls?: number }
+const MAX_VIDEO_POLLS = 60;
 
 /**
  * Starts one paid job and waits for it; null when the polls run out. An
  * interrupt stops the wait at any point, not the provider's job.
  */
-const runVideoJob = (backend: VideoGenerationBackend, start: () => Promise<string>, { wait, maxPolls = 60 }: VideoPolling) =>
-  Effect.gen(function* () {
-    const jobId = yield* tryRunPromise(start);
-    for (let attempt = 0; attempt < maxPolls; attempt++) {
-      yield* wait ? Effect.promise(wait) : Effect.sleep("10 seconds");
-      const job = yield* tryRunPromise(() => backend.poll(jobId));
-      if (job.status !== "pending") return job;
-    }
-    return null;
-  });
+const runVideoJob = Effect.fn("Video.runJob")(function* (backend: VideoGenerationBackend, start: () => Promise<string>) {
+  const jobId = yield* tryRunPromise(start);
+  for (let attempt = 0; attempt < MAX_VIDEO_POLLS; attempt++) {
+    yield* Effect.sleep("10 seconds");
+    const job = yield* tryRunPromise(() => backend.poll(jobId));
+    if (job.status !== "pending") return job;
+  }
+  return null;
+});
 
 /** Called only by the direct AI SDK tool after its human approval. */
-export async function generateVideo(env: Env, raw: unknown, context: VideoContext, options: VideoPolling & {
+export async function generateVideo(env: Env, raw: unknown, context: VideoContext, options: {
   backend?: VideoGenerationBackend;
   signal?: AbortSignal;
   /** Gets the charge warning when `signal` stops a job that the provider may already have. */
@@ -175,7 +174,7 @@ export async function generateVideo(env: Env, raw: unknown, context: VideoContex
     if (options.signal?.aborted) return { ok: false, error: "Video generation was cancelled before it started." };
     submitted = true;
     const start = () => sources.references || sources.video ? backend.start(parsed.data, image, sources) : backend.start(parsed.data, image);
-    const job = await runWorkerEffect(runVideoJob(backend, start, options), { signal: options.signal });
+    const job = await runWorkerEffect(runVideoJob(backend, start), { signal: options.signal });
     if (!job) return { ok: false, error: "Video generation timed out. The provider may still charge for this job; check your account before retrying." };
     if (job.status === "failed") return { ok: false, error: "Video generation failed. Try another prompt." };
     const bytes = new Uint8Array(job.mp4);

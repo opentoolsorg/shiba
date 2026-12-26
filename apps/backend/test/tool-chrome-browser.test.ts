@@ -1,6 +1,6 @@
 import { Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, labelUntrustedPageText } from "@shiba/shared";
 import { chromeBrowserNeedsApproval, executeChromeBrowserCommand, runChromeCommand, validateChromeBrowserInput } from "../src/tools/chrome-browser.js";
 import { handleChromeBrowserBridge } from "../src/tools/chrome-browser-routes.js";
@@ -28,6 +28,8 @@ function chromeSession() {
 }
 
 describe("chrome_browser wait", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   const base = { actor: "owner@example.test", runId: "thread-one" } as const;
   type Pending = { state: string; commands: Array<{ id: string }> };
 
@@ -43,11 +45,12 @@ describe("chrome_browser wait", () => {
   });
 
   it("ends at once on a chat stop, and Chrome no longer gets the action", async () => {
+    vi.useFakeTimers();
     const { env, send } = chromeSession();
     const chat = new AbortController();
     const running = executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" }, { signal: chat.signal });
     const failed = expect(running).rejects.toMatchObject({ code: "cancelled" });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.advanceTimersByTimeAsync(20);
     chat.abort();
     await failed;
     // The session itself stays open, so the next message can use Chrome again.

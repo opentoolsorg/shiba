@@ -29,17 +29,15 @@ export const readJsonObject = (request: HttpServerRequest.HttpServerRequest) =>
     }),
   );
 
-export const forwardRun = (method: string, path: string, input?: JsonObject) =>
-  Effect.gen(function* () {
-    const forward = yield* V1Forward;
-    return relay(yield* Effect.promise(() => forward(method, path, input)));
-  });
+export const forwardRun = Effect.fn("Runs.forward")(function* (method: string, path: string, input?: JsonObject) {
+  const forward = yield* V1Forward;
+  return relay(yield* Effect.promise(() => forward(method, path, input)));
+});
 
 /** The thread's run, or the orchestrator's own error response relayed unchanged. */
-export const readRun = (threadId: string) =>
-  Effect.gen(function* () {
-    const forward = yield* V1Forward;
-    const response = yield* Effect.promise(() => forward("GET", `/api/runs/${encodeURIComponent(threadId)}`));
-    if (!response.ok) return relay(response);
-    return (yield* Effect.promise(() => response.json() as Promise<{ run: DelegatedRun }>)).run;
-  });
+export const readRun = Effect.fn("Runs.read")(function* (threadId: string) {
+  const forward = yield* V1Forward;
+  const response = yield* Effect.promise(() => forward("GET", `/api/runs/${encodeURIComponent(threadId)}`));
+  if (!response.ok) return relay(response);
+  return (yield* Effect.promise(() => response.json() as Promise<{ run: DelegatedRun }>)).run;
+});
