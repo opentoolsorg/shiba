@@ -41,6 +41,7 @@ export async function postSystemOne(
   if (!key) return null;
   try {
     const response = await fetchImpl(TYPESAFE_SYSTEMONE_URL, {
+      signal: AbortSignal.timeout(30_000),
       method: "POST",
       headers: {
         Authorization: `Bearer ${key}`,

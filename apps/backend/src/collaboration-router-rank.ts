@@ -121,6 +121,7 @@ export async function classifyRoute(
     const headers = new Headers({ "content-type": "application/json" });
     if (env.AI_GATEWAY_TOKEN) headers.set("cf-aig-authorization", `Bearer ${env.AI_GATEWAY_TOKEN}`);
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(30_000),
       method: "POST",
       headers,
       body: JSON.stringify({

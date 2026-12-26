@@ -500,6 +500,7 @@ export async function ensureTeamsDelegatedCredential(
   let response: Response;
   try {
     response = await fetchImpl(tokenUrl, {
+      signal: AbortSignal.timeout(30_000),
       method: "POST",
       redirect: "manual",
       headers: { "content-type": "application/x-www-form-urlencoded" },

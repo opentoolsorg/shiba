@@ -94,6 +94,7 @@ async function probeWorkerSecret(env: Env, connection: Connection): Promise<Conn
   if (connection.service === "cursor") {
     try {
       const response = await fetch("https://api2.cursor.sh/health", {
+        signal: AbortSignal.timeout(10_000),
         method: "GET",
         headers: { Authorization: `Bearer ${value}` },
         redirect: "manual",

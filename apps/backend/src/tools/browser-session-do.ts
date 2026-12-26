@@ -1192,7 +1192,7 @@ export class BrowserSession extends DurableObject<Env> {
           throw new BrowserCommandError("Too many Chrome browser actions are waiting.");
         }
         const now = Date.now();
-        const id = crypto.randomUUID().replaceAll("-", "");
+        const id = command.commandId ?? crypto.randomUUID().replaceAll("-", "");
         const item: ChromeCommandState = {
           id,
           input: command.input,

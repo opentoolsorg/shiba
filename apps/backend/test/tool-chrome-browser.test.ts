@@ -83,6 +83,20 @@ describe("chrome_browser wait", () => {
     warn.mockRestore();
   });
 
+  it.each(["chrome-enqueue", "chrome-status"])("cancels the action when the answer to %s is lost", async (kind) => {
+    const { env, send, namespace } = chromeSession();
+    const get = namespace.get;
+    vi.spyOn(namespace, "get").mockImplementation(() => ({
+      fetch: async (url: string, init: RequestInit) => {
+        const response = await get().fetch(url, init);
+        if (String(init.body).includes(kind)) throw new Error("connection lost");
+        return response;
+      },
+    }));
+    await expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" })).rejects.toThrow("connection lost");
+    expect(await send<Pending>({ kind: "chrome-poll", ...base })).toEqual({ state: "idle", commands: [] });
+  });
+
   it("keeps a finished result when the cancel comes late", async () => {
     const { send } = chromeSession();
     const { commandId } = await send<{ commandId: string }>({ kind: "chrome-enqueue", ...base, input: { action: "read" } });

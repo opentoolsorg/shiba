@@ -41,7 +41,7 @@ export async function fetchDiscovery(
   discoveryUrl: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<OpenIdDiscovery> {
-  const response = await fetchImpl(discoveryUrl, { headers: { accept: "application/json" } });
+  const response = await fetchImpl(discoveryUrl, { signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } });
   if (!response.ok) throw new ChatGptOAuthError("Could not reach ChatGPT sign-in discovery.");
   const body = (await response.json()) as OpenIdDiscovery;
   cachedDiscovery = body;
@@ -62,6 +62,7 @@ export async function exchangeToken(
   fetchImpl: typeof fetch = fetch,
 ): Promise<TokenResponse> {
   const response = await fetchImpl(discovery.token_endpoint, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
     body: body.toString(),
@@ -248,6 +249,7 @@ export async function revokeRefreshToken(
 ): Promise<boolean> {
   if (!discovery.revocation_endpoint || !record.refreshToken) return false;
   const response = await fetchImpl(discovery.revocation_endpoint, {
+    signal: AbortSignal.timeout(10_000),
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

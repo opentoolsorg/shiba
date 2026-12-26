@@ -60,6 +60,7 @@ interface GoogleTokenPayload {
 
 async function postToken(client: AntigravityOAuthClient, body: Record<string, string>): Promise<GoogleTokenPayload> {
   const response = await fetch(TOKEN_ENDPOINT, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ ...body, client_id: client.clientId, client_secret: client.clientSecret }).toString(),
@@ -95,6 +96,7 @@ function extractProjectId(data: Record<string, unknown> | undefined): string | u
 
 async function loadCodeAssistProject(accessToken: string): Promise<string | undefined> {
   const response = await fetch(`${PROD_API}/${API_VERSION}:loadCodeAssist`, {
+    signal: AbortSignal.timeout(10_000),
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -112,6 +114,7 @@ async function loadCodeAssistProject(accessToken: string): Promise<string | unde
 async function onboardProject(accessToken: string): Promise<string | undefined> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const response = await fetch(`${DAILY_API}/${API_VERSION}:onboardUser`, {
+      signal: AbortSignal.timeout(10_000),
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,

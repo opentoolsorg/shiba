@@ -197,6 +197,7 @@ async function registerGuildCommands(env: Env, guildId: string, fetchImpl: typeo
   const botToken = env.DISCORD_BOT_TOKEN?.trim();
   if (!botToken) return "DISCORD_BOT_TOKEN is not set, so the /shiba command was not registered.";
   const response = await fetchImpl(`${DISCORD_API}/applications/${env.DISCORD_CLIENT_ID!.trim()}/guilds/${guildId}/commands`, {
+    signal: AbortSignal.timeout(10_000),
     method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bot ${botToken}` },
     body: JSON.stringify(DISCORD_GUILD_COMMANDS),
@@ -241,6 +242,7 @@ export async function completeDiscordInstall(
   ))) return { result: "failed" };
 
   const exchanged = await fetchImpl(`${DISCORD_API}/oauth2/token`, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: basicAuth(env) },
     body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: pending.redirect_uri }),
@@ -255,6 +257,7 @@ export async function completeDiscordInstall(
   for (const credential of tokens) {
     if (typeof credential !== "string") continue;
     await fetchImpl(`${DISCORD_API}/oauth2/token/revoke`, {
+      signal: AbortSignal.timeout(10_000),
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: basicAuth(env) },
       body: new URLSearchParams({ token: credential, token_type_hint: credential === token.refresh_token ? "refresh_token" : "access_token" }),
