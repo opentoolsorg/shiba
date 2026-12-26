@@ -266,7 +266,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
-- The website sitemap lists the API reference home only, not each API page. The footer and `llms.txt` link to the page that compares Shiba with Viktor, and that page starts with a direct answer.
+- The website sitemap lists the API reference home only, not each API page. No website sitemap lists pages that tell search engines not to index them. The footer and `llms.txt` link to the page that compares Shiba with Viktor, and that page starts with a direct answer.
 - The dashboard waits less for data. The hosted Worker now runs beside its database, and the **Needs you** list reads its parts together. Self-host installs keep Cloudflare's automatic placement.
 - The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
