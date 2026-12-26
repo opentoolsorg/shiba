@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Use this team** on the website's Agents page opens the setup with that team, on **Home** of a workspace that you manage. You check the AI employees and the rules there, and nothing is added before you save. A person with no account gets the form to ask for access. The request names the team, and the setup starts with it after the invitation, in the same browser. The link is `/app/?access=request&team=<type>`.
 - The website has a **For teams** page at `/for-teams/`. It covers self-hosting in your own Cloudflare account, the approval and receipt for each run, a short security summary, and the ways to run Shiba. It links to the pricing page and does not restate prices. The home page can show one dated run and user quotes, and it shows that section only when those are configured.
 - **Hide details** on the page of an AI employee hides the panel with **Tasks** and **Setup** on a wide screen too, so the chat gets the room. **Show details** brings it back. Your browser remembers the choice.
 - **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only. This needs the database step `0125_workspace_ai_providers.sql`.

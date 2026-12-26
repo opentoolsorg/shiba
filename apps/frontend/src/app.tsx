@@ -6,6 +6,7 @@ import {
   type OnboardingStepStatus,
   onboardingTaskText,
   type ReasoningEffort,
+  STARTER_PACKS,
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
@@ -98,6 +99,7 @@ import { whenIdle } from "./lazy-view";
 import {
   clearSharedGets,
 } from "./live-status";
+import { forgetLinkedTeam, keepLinkedTeam, linkedTeam } from "./linked-team";
 import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
 import type { SelectedOnboardingDraft } from "./onboarding-draft";
@@ -152,6 +154,7 @@ import { buildNeedsYouItems, countOpen, useNeedsYouSources } from "./state/needs
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { showTeamStart } from "./team-start-saved";
 import {
+  lastTeamWorkspace,
   rememberLastTeamWorkspace,
   teamWorkspaceHeaders,
   teamWorkspaceRequest,
@@ -311,6 +314,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // component or DashboardStart showed the form.
   const [landing] = useState(() => (isBareLanding() ? (signedInHere ? "roster" : "conversation") : null));
   const [invitationToken, setInvitationToken] = useState(() => suppliedInvitation || invitationFromHash());
+  // Before the first navigation takes it out of the address.
+  useState(keepLinkedTeam);
   useEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has("invite")) {
       window.history.replaceState(
@@ -3412,6 +3417,26 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     teamWorkspaceId,
     threadsLoading,
   ]);
+  // A ready team from the website opens in the setup card on Home, in a workspace that this person manages.
+  const linkedTeamPending = useRef(landing !== null);
+  useEffect(() => {
+    const { workspaces, loading, selectWorkspace } = teamDirectory;
+    if (!linkedTeamPending.current || !accessVerified || !orchestratorName || loading || !workspaces.length) return;
+    linkedTeamPending.current = false;
+    const team = linkedTeam();
+    if (!team) return;
+    const actorId = orchestratorName.trim().toLowerCase();
+    const managed = workspaces.filter((item) => item.membership.role !== "member").map((item) => item.workspaceId);
+    const target = [teamWorkspaceId, lastTeamWorkspace(actorId), managed[0]].find((id) => id && managed.includes(id));
+    if (!target) {
+      forgetLinkedTeam();
+      setNotice(`Only an owner or admin can add the team “${STARTER_PACKS[team].name}”. Send them the link that you followed.`);
+      return;
+    }
+    showTeamStart(target, actorId);
+    if (target !== teamWorkspaceId) selectWorkspace(target);
+    openView("home");
+  }, [accessVerified, openView, orchestratorName, teamDirectory, teamWorkspaceId]);
   const setupEmployee = async (template: EmployeeTemplate) => {
     const setupScope = activeSurfaceScopeRef.current;
     const profile = await createEmployeeAgent(template, teamWorkspaceId || undefined);

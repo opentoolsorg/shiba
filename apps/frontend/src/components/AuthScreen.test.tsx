@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { linkedTeam } from "../linked-team";
 import { AuthScreen } from "./AuthScreen";
 
 const signIn = vi.fn();
@@ -338,6 +339,32 @@ describe("AuthScreen", () => {
     expect(fetcher).toHaveBeenCalledWith("/api/access-requests", expect.objectContaining({
       body: JSON.stringify({ email: "ana@acme.test", company: "Acme", name: "", note: "Heard from: Product Hunt. Answer quotes", website: "" }),
     }));
+  });
+
+  it("names the team of the link in the form and in the request, and keeps it for after the sign-in", async () => {
+    window.history.replaceState(null, "", "/app/?access=request&team=agencies");
+    const fetcher = vi.fn(async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    screen.getByText(/^You chose the team “Agency or studio”/);
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ana@acme.test" } });
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Acme" } });
+    fireEvent.change(screen.getByLabelText(/What should Shiba do/), { target: { value: "Write reports" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask for access" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Open it in this browser, and the setup starts with “Agency or studio”\.$/);
+    expect(fetcher).toHaveBeenCalledWith("/api/access-requests", expect.objectContaining({
+      body: JSON.stringify({ email: "ana@acme.test", company: "Acme", name: "", note: "Team: Agency or studio. Write reports", website: "" }),
+    }));
+    expect(linkedTeam()).toBe("agencies");
+    localStorage.clear();
+  });
+
+  it.each(["unknown", "local-business", ""])("ignores a team that the setup does not offer: %j", async (team) => {
+    window.history.replaceState(null, "", `/app/?access=request&team=${team}`);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    expect(screen.queryByText(/^You chose the team/)).toBeNull();
+    expect(linkedTeam()).toBeUndefined();
   });
 
   it("opens the request form from a link, keeps the answers and shows a refusal", async () => {

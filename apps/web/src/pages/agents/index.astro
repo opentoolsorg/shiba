@@ -83,7 +83,7 @@ const description = `${agents.size} AI agents, each for one kind of job, and ${t
 		</div>
 
 		<div id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
-			<p class="fine key">Shiba is open by invitation. With no account, “Use this team” opens the form to ask for access. See also <a href="/industries/">the work of each industry</a>.</p>
+			<p class="fine key">Shiba is open by invitation. “Use this team” opens the setup with that team in your workspace. With no account, it opens the form to ask for access. See also <a href="/industries/">the work of each industry</a>.</p>
 			<ul class="grid">{teams.map((entry) => <TeamCard team={entry.team} members={entry.members} />)}</ul>
 		</div>
 

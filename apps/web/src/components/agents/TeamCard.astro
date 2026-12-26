@@ -1,5 +1,5 @@
 ---
-import { ACCESS_URL } from '../../data/site-navigation';
+import { teamUrl } from '../../data/site-navigation';
 import type { AGENT_TEAMS } from '../../data/agent-teams';
 import type { Agent } from '../../lib/agents';
 import { crew } from '../../lib/crew';
@@ -16,7 +16,7 @@ const { team, members } = Astro.props;
 	<div class="faces" aria-hidden="true">{members.map((m) => <span style={`--face:var(--tint-${m.coat})`} set:html={crew({ coat: m.coat, head: true })} />)}</div>
 	<h3>{team.name}</h3>
 	<ul>{members.map((m) => <li><a href={m.href}>{m.name}</a></li>)}</ul>
-	<a class="btn small use" href={ACCESS_URL} aria-label={`Use this team: ${team.name}`}>Use this team</a>
+	<a class="btn small use" href={teamUrl(team.id)} aria-label={`Use this team: ${team.name}`}>Use this team</a>
 </li>
 
 <style>

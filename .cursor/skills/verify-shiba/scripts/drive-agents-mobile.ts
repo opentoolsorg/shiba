@@ -149,7 +149,7 @@ try {
           assert.equal(await visibleTeams.count(), teamCount);
           const teamLayout = await geometry(page, width);
           const teamLink = teamPanel.getByRole("link", { name: /^Use this team:/ }).first();
-          assert.equal(await teamLink.getAttribute("href"), "https://app.tryshiba.dev/app/?access=request");
+          assert.equal(await teamLink.getAttribute("href"), "https://app.tryshiba.dev/app/?access=request&team=agencies");
           const word = (await visibleTeams.first().getAttribute("data-find") ?? "").split(/\s+/)[0];
           assert.ok(word);
           await search.fill(word);
