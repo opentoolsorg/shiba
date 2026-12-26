@@ -100,7 +100,7 @@ Then open `/app/` and `/api/setup/status` on the dogfood host. The second addres
 
 ## Self-host deploy
 
-This path is for an installation in the operator's own account (`SHIBA_SELF_HOST=1`). `pnpm run bootstrap` asks for the values and starts the same deploy.
+This path is for an installation in the operator's own account (`SHIBA_SELF_HOST=1`). `pnpm run bootstrap` finds the account ID, `workers.dev` subdomain and hostname from the Cloudflare sign-in, asks only for what it cannot find (`--advanced` asks every question), and starts the same deploy.
 
 1. Copy and fill the settings (never commit them):
 
@@ -134,7 +134,7 @@ This path is for an installation in the operator's own account (`SHIBA_SELF_HOST
 
 ### First self-hosted install: lock-first sequence
 
-`pnpm run bootstrap` is the one-command operator path. It patches `.env` without rewriting comments or unchanged values, mints missing operational secrets locally, and loads the saved file with dotenv semantics for the deploy child while process environment stays authoritative. It uses the resumable lock-first sequence only when the operator explicitly types the selected hostname or `.shiba/selfhost-install.json` has an incomplete install for that live host:
+`pnpm run bootstrap` is the one-command operator path. It patches `.env` without rewriting comments or unchanged values, mints missing operational secrets locally, and loads the saved file with dotenv semantics for the deploy child while process environment stays authoritative. It uses the resumable lock-first sequence when Access is configured and no `shiba-ai-coworker` Worker exists yet, when the operator explicitly types the selected hostname for an existing Worker, or when `.shiba/selfhost-install.json` has an incomplete install for that live host:
 
 1. `SHIBA_DEPLOY_PHASE=locked` uploads `apps/backend/src/installer-lock.ts`, a Worker that re-exports the production Durable Object/workflow classes but refuses every route except thin `/internal/health` liveness. The locked phases connect no schedule and no outbound email. On a new install the queues have no consumer until step 3, so jobs wait there. On an existing install the locked Worker puts each job back for ten minutes, so jobs survive the locked phases.
 2. `SHIBA_DEPLOY_PHASE=access` keeps that locked Worker live while the deploy creates or updates the managed Access application and exact machine-caller bypass destinations, including the self-authenticating Slack sync and Teams notification ingress paths.
