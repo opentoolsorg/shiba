@@ -1,14 +1,14 @@
 import { askUiBlockSchema, parseUiBlock } from "@shiba/shared";
 import { tool, type ToolSet } from "ai";
+import { Effect } from "effect";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import type { Env } from "../env.js";
 import type { ToolCallContext, ToolRegistry } from "../mcp-gateway.js";
 import { createUiBlock, getUiBlock, UiBlockError, type UiBlockQuestion } from "../ui-block-store.js";
 import { publishWorkspaceEvent } from "../platform/workspace-events-do.js";
 
-export const ASK_UI_WAIT_MS = 25_000;
-const POLL_MS = 500;
 
 export interface AskUiRunContext {
   runId: string;
@@ -20,10 +20,6 @@ export interface AskUiDependencies {
   onCreated?: (question: UiBlockQuestion) => void | Promise<void>;
   /** Only a trusted dispatcher may supply this; never infer a run from tool args or a principal name. */
   resolveRunContext?: (context: ToolCallContext) => AskUiRunContext | null | Promise<AskUiRunContext | null>;
-  waitMs?: number;
-  pollMs?: number;
-  now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
 }
 
 function result(payload: Record<string, unknown>, isError = false): CallToolResult {
@@ -32,7 +28,21 @@ function result(payload: Record<string, unknown>, isError = false): CallToolResu
 
 const ASK_UI_DESCRIPTION = "Ask the human an interactive question. Input is a version 1 UiBlock (confirm, quick_replies, choice, or form). Wait for its answer; when pending, call again with the identical block. An ask_ui answer is never an approval and cannot authorize an approval-gated action.";
 
-export async function askUiAndWait(env: Env, run: AskUiRunContext | null | undefined, input: unknown, deps: AskUiDependencies = {}): Promise<CallToolResult> {
+/** Waits up to 25 seconds for the answer; null when the question is gone. An interrupt ends the wait, not the question. */
+const waitForAnswer = Effect.fn("AskUi.waitForAnswer")(function* (read: () => Promise<UiBlockQuestion | null>) {
+  const poll = Effect.gen(function* () {
+    for (;;) {
+      yield* Effect.sleep("500 millis");
+      const question = yield* tryRunPromise(read);
+      if (question?.status !== "pending") return question;
+    }
+  });
+  return yield* poll.pipe(Effect.timeoutOrElse({ duration: "25 seconds", orElse: () => tryRunPromise(read) }));
+});
+
+/** `signal` is the stop of the chat: it rejects, and the question stays open for a later answer. */
+async function askUiAndWait(env: Env, run: AskUiRunContext | null | undefined, input: unknown, deps: AskUiDependencies, signal?: AbortSignal): Promise<CallToolResult> {
+  signal?.throwIfAborted();
   const parsed = parseUiBlock(input);
   if (!parsed.ok) return result({ error: "invalid_ui_block", errors: parsed.errors }, true);
   if (!run?.runId.trim() || !run.ownerId.trim()) return result({ error: "ask_ui_requires_run" }, true);
@@ -42,24 +52,14 @@ export async function askUiAndWait(env: Env, run: AskUiRunContext | null | undef
     if (created && run.workspaceId) {
       await publishWorkspaceEvent(env, run.workspaceId, { kind: "ui_block.asked", entityId: run.runId, audience: { userIds: [run.ownerId] }, payload: { blockId: question.blockId } });
     }
-    const now = deps.now ?? Date.now;
-    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-    const budget = Math.max(0, Math.min(deps.waitMs ?? ASK_UI_WAIT_MS, ASK_UI_WAIT_MS));
-    const deadline = now() + budget;
-    let remaining = budget;
-    let current = question;
-    while (current.status === "pending" && remaining > 0 && now() < deadline) {
-      const delay = Math.min(Math.max(1, deps.pollMs ?? POLL_MS), remaining, deadline - now());
-      await sleep(delay);
-      remaining -= delay;
-      const next = await getUiBlock(env, run.ownerId, run.runId, question.blockId);
-      if (!next) return result({ error: "question_not_found" }, true);
-      current = next;
-    }
+    const read = () => getUiBlock(env, run.ownerId, run.runId, question.blockId);
+    const current = question.status === "pending" ? await runWorkerEffect(waitForAnswer(read), { signal }) : question;
+    if (!current) return result({ error: "question_not_found" }, true);
     if (current.status === "answered") return result({ status: "answered", answer: current.answer });
     if (current.status === "cancelled") return result({ error: "question_cancelled" }, true);
     return result({ status: "pending", blockId: question.blockId, instruction: "The run is paused on this question. Call ask_ui again with the same block to keep waiting; do not proceed or assume an answer." });
   } catch (error) {
+    if (signal?.aborted) throw error;
     if (error instanceof UiBlockError) return result({ error: error.message, errors: error.errors }, true);
     return result({ error: "ask_ui_unavailable" }, true);
   }
@@ -70,8 +70,8 @@ export function createAskUiAgentTools(env: Env, resolveRunContext: () => AskUiRu
     ask_ui: tool({
       description: ASK_UI_DESCRIPTION,
       inputSchema: askUiBlockSchema,
-      execute: async (block) => {
-        const reply = await askUiAndWait(env, await resolveRunContext(), block, deps);
+      execute: async (block, { abortSignal }) => {
+        const reply = await askUiAndWait(env, await resolveRunContext(), block, deps, abortSignal);
         return { ...reply.structuredContent, ...(reply.isError ? { isError: true } : {}) };
       },
     }),

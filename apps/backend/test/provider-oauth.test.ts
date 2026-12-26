@@ -9,7 +9,7 @@ import {
   refreshAntigravityToken,
 } from "../src/provider-oauth/antigravity.js";
 import { resolveAntigravityOAuthClient } from "../src/provider-oauth/antigravity-client.js";
-import { beginCursorOAuth, pollCursorOnce, pollCursorOAuth, refreshCursorToken } from "../src/provider-oauth/cursor.js";
+import { beginCursorOAuth, pollCursorOnce, refreshCursorToken } from "../src/provider-oauth/cursor.js";
 import {
   beginXaiOAuth,
   exchangeXaiCode,
@@ -208,6 +208,30 @@ describe("provider-oauth modules", () => {
     expect(response.status).toBe(200);
   });
 
+  it("antigravity: asks again for a project that is not ready, and keeps a new token when the lookup fails", async () => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      const answers = [() => new Response("busy", { status: 503 }), () => { throw new TypeError("connection lost"); }, () => Response.json({ done: false }),
+        () => Response.json({ done: true, response: { cloudaicompanionProject: { id: "cca-new" } } })];
+      let lookup: () => Response = () => Response.json({});
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/token")) return Response.json({ access_token: "agy", refresh_token: "agy-refresh", expires_in: 3600 });
+        if (url.includes("loadCodeAssist")) return lookup();
+        return answers[asked++]!();
+      }) as typeof fetch;
+      const login = exchangeAntigravityCode(MOCK_ANTIGRAVITY_CLIENT, "code", "verifier");
+      await vi.advanceTimersByTimeAsync(5_999);
+      expect(asked).toBe(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await login).projectId).toBe("cca-new");
+
+      lookup = () => { throw new TypeError("connection lost"); };
+      expect(await refreshAntigravityToken(MOCK_ANTIGRAVITY_CLIENT, "agy-refresh")).toMatchObject({ accessToken: "agy" });
+    } finally { vi.useRealTimers(); }
+  });
+
   it("antigravity egress without user OAuth preserves in-container profile bearer on Cloud Code hosts", async () => {
     let seenAuth: string | null = null;
     globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -312,9 +336,9 @@ describe("provider-oauth modules", () => {
       return new Response("", { status: 404 });
     }) as typeof fetch;
 
-    const record = await pollCursorOAuth(begin.uuid, begin.verifier, { baseDelayMs: 1, maxAttempts: 2 });
-    expect(record.accessToken).toBe("cur-access");
-    const refreshed = await refreshCursorToken(record.refreshToken);
+    const poll = await pollCursorOnce(begin.uuid, begin.verifier);
+    expect(poll).toMatchObject({ status: "connected", record: { accessToken: "cur-access" } });
+    const refreshed = await refreshCursorToken("cur-refresh");
     expect(refreshed.accessToken).toBe("cur-access-2");
 
     const egressEnv = oauthEnv(async (input) => {

@@ -2,6 +2,8 @@
  * Google Antigravity (Cloud Code Assist) OAuth — ported from opencodex
  * src/oauth/google-antigravity.ts (PKCE + offline refresh + project discovery).
  */
+import { Effect } from "effect";
+import { runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import { generatePkce, randomBase64Url } from "./pkce.js";
 import type { UserOAuthRecord } from "./types.js";
 import type { AntigravityOAuthClient } from "./antigravity-client.js";
@@ -111,42 +113,44 @@ async function loadCodeAssistProject(accessToken: string): Promise<string | unde
   return extractProjectId(data);
 }
 
-async function onboardProject(accessToken: string): Promise<string | undefined> {
+/** Google creates the project in the background, so an answer that is not `done` is asked for again. */
+const onboardProject = Effect.fn("Antigravity.onboardProject")(function* (accessToken: string) {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const response = await fetch(`${DAILY_API}/${API_VERSION}:onboardUser`, {
-      signal: AbortSignal.timeout(10_000),
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "*/*",
-        "Content-Type": "application/json",
-        "User-Agent": "antigravity/ide/2.5.5 (shiba; oauth)",
-      },
-      body: JSON.stringify({
-        tier_id: "free-tier",
-        metadata: { ide_type: "ANTIGRAVITY", ide_name: "antigravity", ide_version: "2.5.5" },
-      }),
-    });
-    if (!response.ok) {
-      if (response.status === 429 || response.status >= 500) {
-        await new Promise((r) => setTimeout(r, 2_000));
-        continue;
-      }
-      return undefined;
-    }
-    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (data.done === true) {
-      return extractProjectId(data.response as Record<string, unknown> | undefined);
-    }
-    await new Promise((r) => setTimeout(r, 2_000));
+    if (attempt > 0) yield* Effect.sleep("2 seconds");
+    const answer = yield* tryRunPromise((signal) => askForProject(accessToken, signal)).pipe(
+      Effect.timeout("10 seconds"),
+      // A lost answer is asked for again too: the same request also reads the progress.
+      Effect.orElseSucceed(() => "again" as const),
+    );
+    if (answer !== "again") return answer.projectId;
   }
   return undefined;
+});
+
+async function askForProject(accessToken: string, signal: AbortSignal): Promise<"again" | { projectId: string | undefined }> {
+  const response = await fetch(`${DAILY_API}/${API_VERSION}:onboardUser`, {
+    signal,
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "*/*",
+      "Content-Type": "application/json",
+      "User-Agent": "antigravity/ide/2.5.5 (shiba; oauth)",
+    },
+    body: JSON.stringify({
+      tier_id: "free-tier",
+      metadata: { ide_type: "ANTIGRAVITY", ide_name: "antigravity", ide_version: "2.5.5" },
+    }),
+  });
+  if (!response.ok) return response.status === 429 || response.status >= 500 ? "again" : { projectId: undefined };
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  return data.done === true ? { projectId: extractProjectId(data.response as Record<string, unknown> | undefined) } : "again";
 }
 
 async function discoverProjectId(accessToken: string): Promise<string | undefined> {
   const loaded = await loadCodeAssistProject(accessToken);
   if (loaded) return loaded;
-  return onboardProject(accessToken);
+  return runWorkerEffect(onboardProject(accessToken));
 }
 
 function recordFromPayload(payload: GoogleTokenPayload, refreshFallback = ""): UserOAuthRecord {
@@ -200,7 +204,8 @@ export async function refreshAntigravityToken(
     refresh_token: refreshToken,
   });
   const record = recordFromPayload(payload, refreshToken);
-  const projectId = await discoverProjectId(record.accessToken);
+  // The caller keeps the project it already has, so a failed lookup must not lose the new token.
+  const projectId = await discoverProjectId(record.accessToken).catch(() => undefined);
   return projectId ? { ...record, projectId } : record;
 }
 
