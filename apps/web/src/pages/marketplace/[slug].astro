@@ -72,8 +72,9 @@ const path = `/marketplace/${item.slug}/`;
 const categoryPath = `/marketplace/category/${primaryCategory}/`;
 const breadcrumbs = [
 	{ name: 'Home', path: '/' },
-	{ name: 'Marketplace', path: '/marketplace/' },
-	{ name: primaryLabel, path: categoryPath },
+	...(item.type === 'template'
+		? [{ name: 'Agents', path: '/agents/' }]
+		: [{ name: 'Marketplace', path: '/marketplace/' }, { name: primaryLabel, path: categoryPath }]),
 	{ name: item.name, path },
 ];
 

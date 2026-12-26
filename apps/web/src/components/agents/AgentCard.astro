@@ -1,0 +1,46 @@
+---
+import type { Agent } from '../../lib/agents';
+import { crew } from '../../lib/crew';
+
+/** One agent on its own tint. The heading is the link, and its hit area is the whole card. */
+interface Props {
+	agent: Agent;
+	/** Hidden until the visitor opens the group or searches. */
+	extra?: boolean;
+}
+const { agent, extra = false } = Astro.props;
+---
+
+<li class="acard" style={`--tone:var(--tint-${agent.coat})`} data-find={`${agent.name} ${agent.text}`.toLowerCase()} data-extra={extra ? '' : undefined}>
+	<div class="face" set:html={crew({ coat: agent.coat, head: true })} />
+	<h3><a href={agent.href}>{agent.name}</a></h3>
+	<p>{agent.text}</p>
+	<div class="foot">
+		<span class="see" aria-hidden="true">{agent.action}</span>
+		{agent.note && <span class="state">{agent.note}</span>}
+	</div>
+</li>
+
+<style>
+	.acard { position: relative; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) 68px; gap: .5rem 1rem; min-height: 226px; padding: clamp(18px, 1.8vw, 24px); border-radius: 28px; background: var(--tone); transition: transform .16s var(--out); }
+	.face { grid-area: 1 / 2 / 3 / 3; align-self: start; }
+	/* A list to read and filter: the faces stay still here. */
+	.face :global(.crew *) { animation: none; }
+	h3 { align-self: center; font-size: clamp(1.3rem, 1.7vw, 1.5rem); line-height: 1.14; letter-spacing: -.035em; font-weight: 550; text-wrap: balance; }
+	h3 a { color: inherit; text-decoration: none; }
+	h3 a::after { content: ''; position: absolute; inset: 0; border-radius: 28px; }
+	h3 a:focus-visible { outline: none; }
+	h3 a:focus-visible::after { outline: 3px solid var(--link); outline-offset: -5px; }
+	p { grid-column: 1 / -1; color: var(--tint-ink); line-height: 1.42; text-wrap: pretty; }
+	.foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
+	.see { padding: .42rem .95rem; border-radius: 99px; background: var(--card); font-size: .95rem; font-weight: 560; transition: background .15s ease, color .15s ease; }
+	.state { color: var(--tint-ink); font-size: .9rem; }
+	.acard:active { transform: scale(.985); }
+	@media (hover: hover) { .acard:hover .see { background: var(--ink); color: var(--page); } }
+	@media (max-width: 640px) {
+		.acard { grid-template-columns: minmax(0, 1fr) 56px; min-height: 0; border-radius: 24px; }
+		h3 a::after { border-radius: 24px; }
+		.foot { margin-top: .4rem; }
+	}
+	@media (prefers-reduced-motion: reduce) { .acard, .see { transition: none; } .acard:active { transform: none; } }
+</style>

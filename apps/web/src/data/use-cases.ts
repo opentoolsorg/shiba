@@ -1,6 +1,7 @@
 import type { Coat } from '../lib/crew';
 import type { FilmSpec } from '../lib/film';
 
+/** Jobs with the same group are close to each other. The groups on the Agents page are in agents.ts. */
 export type UseGroup = 'win' | 'serve' | 'run';
 export type UseApp = keyof typeof USE_APPS;
 
@@ -31,12 +32,6 @@ export interface UseCase {
 	limits: string[];
 	apps: UseApp[];
 }
-
-export const USE_GROUPS: { id: UseGroup; name: string }[] = [
-	{ id: 'win', name: 'Win customers' },
-	{ id: 'serve', name: 'Look after customers' },
-	{ id: 'run', name: 'Run the company' },
-];
 
 /** The key is the slug of the app page, /connectors/<slug>/. An empty logo shows the first letter. */
 export const USE_APPS = {
@@ -657,8 +652,6 @@ export const USE_CASES: UseCase[] = [
 		apps: ['quickbooks', 'xero'],
 	},
 ];
-
-export const ALL_EARLY = USE_CASES.every((entry) => entry.stage === 'early');
 
 /** Three jobs to read next: the same group first, then the others. */
 export function closeTo(entry: UseCase): UseCase[] {

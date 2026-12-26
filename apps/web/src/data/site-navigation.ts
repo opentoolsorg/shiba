@@ -4,8 +4,8 @@ import {
 	Shield01Icon, SourceCodeIcon, Store01Icon, ThumbsUpIcon, UserAdd01Icon, UserGroupIcon, UserMultiple02Icon, Wrench01Icon,
 } from '@hugeicons/core-free-icons';
 import type { Coat } from '../lib/crew';
+import { AGENT_GROUPS } from './agents';
 import { BUSINESSES } from './businesses';
-import { CREW } from './crew';
 import type { IconSvgObject } from './marketing-navigation';
 import { USE_CASES } from './use-cases';
 
@@ -34,14 +34,16 @@ const jobs = (texts: Record<string, string>) =>
 /** The second button of a sales block. The main one is `TALK` in custom-agents.ts. */
 export const EARLY = { label: 'Get early access', href: '/waitlist/' };
 export const APP_URL = 'https://app.tryshiba.dev/tasks/';
+/** The form to ask for an invitation, in the app. */
+export const ACCESS_URL = new URL('/app/?access=request', APP_URL).href;
 
 /** The one menu that every page shares, the docs included. */
 export const SITE_MENU: SiteMenu[] = [
 	{
-		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/company-brain/', '/custom-agents/', '/connectors/', '/security/', '/features/', '/marketplace/'],
+		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/company-brain/', '/custom-agents/', '/connectors/', '/security/', '/features/'],
 		groups: [
 			{ title: 'Your AI employees', coat: 'main', links: [
-				{ title: 'Employees', text: 'One for each kind of job', href: '/employees/', icon: UserGroupIcon },
+				{ title: 'Agents', text: 'One for each kind of job', href: '/agents/', icon: UserGroupIcon },
 				{ title: 'Company brain', text: 'Facts with their sources', href: '/company-brain/', icon: Brain02Icon },
 				{ title: 'Team rooms', text: 'People and AI in one chat', href: '/docs/collaboration/', icon: UserMultiple02Icon },
 				{ title: 'Custom agents', text: 'Built with our engineers', href: '/custom-agents/', icon: Wrench01Icon },
@@ -55,7 +57,6 @@ export const SITE_MENU: SiteMenu[] = [
 			{ title: 'Your tools', coat: 'operations', links: [
 				{ title: 'Connectors', text: 'Slack, Gmail, HubSpot and more', href: '/connectors/', icon: PlugSocketIcon },
 				{ title: 'Skills', text: 'Good instructions, saved once', href: '/docs/skills/', icon: Note01Icon },
-				{ title: 'Marketplace', text: 'Ready-made employees', href: '/marketplace/', icon: Store01Icon },
 				{ title: 'Custom APIs', text: 'Connect a system of your own', href: '/docs/custom-apis/', icon: SourceCodeIcon },
 			] },
 			{ title: 'You stay in control', coat: 'engineering', links: [
@@ -69,41 +70,29 @@ export const SITE_MENU: SiteMenu[] = [
 		all: [{ label: 'All features', href: '/features/' }],
 	},
 	{
-		kind: 'menu', id: 'employees', label: 'Employees', active: ['/employees/'],
+		kind: 'menu', id: 'agents', label: 'Agents', active: ['/agents/', '/use-cases/', '/industries/'],
 		groups: [
-			{ title: 'Meet the crew', coat: 'main', wide: true, links: CREW.map((c) => ({ title: c.name, text: c.soon ? 'Preview' : c.does[0], href: `/employees/#${c.id}`, coat: c.id })) },
+			{ title: 'By kind of work', coat: 'main', links: AGENT_GROUPS.map((g) => ({ title: g.name, text: g.menu, href: `/agents/?group=${g.id}`, coat: g.coat })) },
+			{ title: 'Good first jobs', coat: 'sales', links: jobs({
+				'call-follow-up': 'A recap and an email draft',
+				content: 'One brief, three drafts',
+				support: 'Tickets sorted, replies drafted',
+				'meeting-prep': 'One page before a call',
+				data: 'The number, and its rows',
+				bills: 'Sums checked, entry prepared',
+			}) },
+			{ title: 'Your business', coat: 'operations', links: BUSINESSES.map((b) => ({ title: b.name, text: b.menu, href: `/industries/${b.slug}/`, coat: b.coat })) },
 			{ title: 'Make your own', coat: 'research', links: [
 				{ title: 'Write your own', text: 'Pick a role, and say what to do', href: '/docs/employees/', icon: UserAdd01Icon },
 				{ title: 'Templates', text: 'Start from a ready-made role', href: '/docs/templates/', icon: CheckListIcon },
 				{ title: 'In Slack', text: 'With its own name and picture', href: '/docs/slack-employees/', icon: BubbleChatIcon },
 			] },
 		],
-		all: [{ label: 'Meet the whole crew', href: '/employees/' }],
-	},
-	{
-		kind: 'menu', id: 'use-cases', label: 'Use cases', active: ['/use-cases/', '/industries/'],
-		groups: [
-			{ title: 'Sales and marketing', coat: 'sales', links: jobs({
-				'call-follow-up': 'A recap and an email draft',
-				leads: 'Research, and a first reply',
-				crm: 'Deals that have no news',
-				content: 'One brief, three drafts',
-				ads: 'What changed, and where to look',
-			}) },
-			{ title: 'Everyday work', coat: 'research', links: jobs({
-				support: 'Tickets sorted, replies drafted',
-				data: 'The number, and its rows',
-				'meeting-prep': 'One page before a call',
-				bills: 'Sums checked, entry prepared',
-				store: 'Stock, returns and product pages',
-			}) },
-			{ title: 'Your business', coat: 'operations', links: BUSINESSES.map((b) => ({ title: b.name, text: b.menu, href: `/industries/${b.slug}/`, coat: b.coat })) },
-		],
-		all: [{ label: 'All use cases', href: '/use-cases/' }, { label: 'All industries', href: '/industries/' }],
+		all: [{ label: 'All agents', href: '/agents/' }, { label: 'Teams by business', href: '/agents/?tab=teams' }, { label: 'All industries', href: '/industries/' }],
 	},
 	{ kind: 'link', label: 'Pricing', href: '/pricing/', active: ['/pricing/'] },
 	{
-		kind: 'menu', id: 'resources', label: 'Resources', active: ['/docs/', '/reference/', '/blog/', '/research/', '/why-shiba/'],
+		kind: 'menu', id: 'resources', label: 'Resources', active: ['/docs/', '/reference/', '/blog/', '/research/', '/why-shiba/', '/marketplace/'],
 		groups: [
 			{ title: 'Learn', coat: 'engineering', links: [
 				{ title: 'First steps', text: 'Give one job, and check it', href: '/docs/getting-started/', icon: Rocket01Icon },
@@ -119,6 +108,7 @@ export const SITE_MENU: SiteMenu[] = [
 			{ title: 'Open source', coat: 'operations', links: [
 				{ title: 'GitHub', text: 'The code, and where to report', href: 'https://github.com/opentoolsorg/shiba', icon: GithubIcon },
 				{ title: 'Run it yourself', text: 'In your own Cloudflare account', href: '/docs/self-hosting/', icon: CloudServerIcon },
+				{ title: 'Marketplace', text: 'Skills, plugins and set-up steps', href: '/marketplace/', icon: Store01Icon },
 				{ title: 'Product status', text: 'What works today', href: '/docs/product-status/', icon: ListViewIcon },
 			] },
 		],
@@ -127,10 +117,10 @@ export const SITE_MENU: SiteMenu[] = [
 
 export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
 	{ title: 'Product', links: [
-		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Company brain', href: '/company-brain/' }, { label: 'Custom agents', href: '/custom-agents/' }, { label: 'Features', href: '/features/' }, { label: 'Use cases', href: '/use-cases/' }, { label: 'Connectors', href: '/connectors/' },
+		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Company brain', href: '/company-brain/' }, { label: 'Custom agents', href: '/custom-agents/' }, { label: 'Features', href: '/features/' }, { label: 'Agents', href: '/agents/' }, { label: 'Connectors', href: '/connectors/' },
 		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Pricing', href: '/pricing/' }, { label: 'Book a demo', href: '/demo/' }, { label: 'Early access', href: EARLY.href },
 	] },
-	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },
+	{ title: 'Agents', links: [...AGENT_GROUPS.map((g) => ({ label: g.name, href: `/agents/?group=${g.id}` })), { label: 'Teams by business', href: '/agents/?tab=teams' }] },
 	{ title: 'For your business', links: [...BUSINESSES.map((b) => ({ label: b.name, href: `/industries/${b.slug}/` })), { label: 'All industries', href: '/industries/' }] },
 	{ title: 'Resources', links: [
 		{ label: 'Docs', href: '/docs/' }, { label: 'First steps', href: '/docs/getting-started/' }, { label: 'Run it yourself', href: '/docs/self-hosting/' },

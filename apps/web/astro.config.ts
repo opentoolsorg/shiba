@@ -129,6 +129,8 @@ export default defineConfig({
 	redirects: {
 		// Nimbus links docs pages to this address.
 		'/sitemap-index.xml': '/sitemap.xml',
+		'/employees': '/agents/',
+		'/use-cases': '/agents/',
 		'/welcome': '/docs/overview/',
 		'/integrations': '/marketplace/?type=integration',
 		'/blog/ai-employees-for-small-teams': '/blog/start-with-your-first-ai-employee/',

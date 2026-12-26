@@ -31,7 +31,7 @@ const handover = [
 	title={entry.seoTitle}
 	description={entry.seoDescription}
 	path={path}
-	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Use cases', path: '/use-cases/' }, { name: entry.name, path }]}
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Agents', path: '/agents/' }, { name: entry.name, path }]}
 >
 	<section class="ptop">
 		<div class="wrap">
@@ -39,7 +39,7 @@ const handover = [
 			<h1>{entry.title}</h1>
 			<p class="lead">{entry.lead}</p>
 			<p class="stage-note">{early ? <><span class="tag">Early access</span> Not live for customers yet.</> : <span class="tag g">Live</span>}</p>
-			<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href="/use-cases/">All use cases</a></div>
+			<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href="/agents/">All agents</a></div>
 		</div>
 	</section>
 

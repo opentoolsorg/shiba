@@ -146,7 +146,7 @@ const schema = [
 
 	<section class="tight" aria-labelledby="jobs-title">
 		<div class="wrap">
-			<div class="top"><h2 id="jobs-title">Good first jobs.</h2><p class="lead">Each page shows the job, and what it cannot do yet. <a href="/use-cases/">See all use cases</a></p></div>
+			<div class="top"><h2 id="jobs-title">Good first jobs.</h2><p class="lead">Each page shows the job, and what it cannot do yet. <a href="/agents/">See all agents</a></p></div>
 			<div class="rows">{jobs.map((job) => <a href={`/use-cases/${job.slug}/`}><span><Crew coat={job.coat} head /></span><b>{job.name}</b><p>{job.card}</p><i aria-hidden="true">&rarr;</i></a>)}</div>
 		</div>
 	</section>

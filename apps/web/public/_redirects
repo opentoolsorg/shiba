@@ -4,6 +4,10 @@
 
 # Retired paths. Astro also emits a meta-refresh page for each of these; a
 # real 301 here is served first, so crawlers get a permanent redirect.
+/employees /agents/ 301
+/employees/ /agents/ 301
+/use-cases /agents/ 301
+/use-cases/ /agents/ 301
 /welcome /docs/overview/ 301
 /welcome/ /docs/overview/ 301
 /integrations /marketplace/?type=integration 301
