@@ -127,6 +127,8 @@ export default defineConfig({
 	// lets the next page arrive before the click finishes.
 	prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
 	redirects: {
+		// Nimbus links docs pages to this address.
+		'/sitemap-index.xml': '/sitemap.xml',
 		'/welcome': '/docs/overview/',
 		'/integrations': '/marketplace/?type=integration',
 		'/blog/ai-employees-for-small-teams': '/blog/start-with-your-first-ai-employee/',
