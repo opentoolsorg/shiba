@@ -4,8 +4,23 @@ export const MAX_CSV_BYTES = 1_000_000;
 const MAX_ROWS = 5_000;
 const IMAGE_ONLY_HEADERS = new Set(['Handle', 'Image Src', 'Image Position', 'Image Alt Text']);
 const REQUIRED_HEADERS = ['Handle', 'Title', 'Variant SKU', 'Variant Price', 'Image Src'] as const;
+// Shopify keeps older export names for compatibility. Normalize only checklist and
+// product-image metadata fields; every other nonempty field remains variant evidence.
+// https://help.shopify.com/en/manual/products/import-export/using-csv
+const HEADER_ALIASES = new Map([
+  ['handle', 'Handle'], ['url handle', 'Handle'],
+  ['title', 'Title'],
+  ['variant sku', 'Variant SKU'], ['sku', 'Variant SKU'],
+  ['variant price', 'Variant Price'], ['price', 'Variant Price'],
+  ['image src', 'Image Src'], ['product image url', 'Image Src'],
+  ['image position', 'Image Position'], ['image alt text', 'Image Alt Text'],
+]);
+const CURRENT_HEADER_NAMES = new Map<string, string>([
+  ['Handle', 'URL handle'], ['Variant SKU', 'SKU'],
+  ['Variant Price', 'Price'], ['Image Src', 'Product image URL'],
+]);
 
-export const SAMPLE_CSV = `Handle,Title,Variant SKU,Variant Price,Image Src
+export const SAMPLE_CSV = `URL handle,Title,SKU,Price,Product image URL
 linen-shirt,Linen shirt,LINEN-S,49.00,https://example.com/linen.jpg
 linen-shirt,,LINEN-M,49.00,
 canvas-bag,Canvas bag,BAG-01,29.00,
@@ -54,9 +69,14 @@ export function reviewLaunchCsv(csv: string): LaunchReview {
   const [headers, ...records] = parseCsv(csv.replace(/^\uFEFF/, ''));
   const rows = records.map((values, index) => ({values, number: index + 2})).filter(({values}) => values.some((value) => value.trim()));
   if (!headers || rows.length === 0) throw new Error('Include the header and at least one product row.');
-  const columns = headers.map((name) => name.trim());
-  if (new Set(columns).size !== columns.length) throw new Error('Duplicate CSV headers.');
-  for (const header of REQUIRED_HEADERS) if (!columns.includes(header)) throw new Error('Missing column: ' + header);
+  const columns = headers.map((name) => HEADER_ALIASES.get(name.trim().toLowerCase()) ?? name.trim());
+  if (new Set(columns).size !== columns.length) throw new Error('Duplicate CSV headers (including equivalent current and legacy names).');
+  for (const header of REQUIRED_HEADERS) {
+    if (!columns.includes(header)) {
+      const current = CURRENT_HEADER_NAMES.get(header);
+      throw new Error('Missing column: ' + (current ? current + ' (legacy: ' + header + ')' : header));
+    }
+  }
   if (rows.some(({values}) => values.length !== columns.length)) throw new Error('Each data row must match the header column count.');
 
   const findings: Finding[] = [];

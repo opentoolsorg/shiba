@@ -32,9 +32,9 @@ Use the existing versioned employee-bundle schema rather than inventing another 
 ## Phase 1: first working preview (this PR)
 - Add focused /solutions/shopify/ beneath the existing brand. Link from the ecommerce vertical; retain general homepage.
 - Run the deterministic checker in the visitor's browser, with a sample and bounded CSV input. No fetches, persistence, image access or store writes in the checker. Show blockers, items to review and source rows.
-- Keep checklist deliberately narrow: Handle, Title, Variant SKU, Variant Price and Image Src. Handle groups may contain variants and image-only continuations. A missing SKU, duplicate SKU, zero price or missing image may be intentional. Malformed data fails explicitly; clean results are not a certification.
+- Keep checklist deliberately narrow: URL handle, Title, SKU, Price and Product image URL (also accept equivalent legacy names; reject duplicate equivalents). Handle groups may contain variants and image-only continuations. A missing SKU, duplicate SKU, zero price or missing image may be intentional. Malformed data fails explicitly; clean results are not a certification.
 - Supply the portable personal employee recipe, with no active grants or schedules. Connect to existing demo request with a predefined job description. Do not misrepresent a local deterministic demo as a live AI or connector run.
-- Acceptance: fixtures include quoted multiline CSV, duplicate SKU, missing prices and images, invalid headers, malformed inputs and bounds. Recipe passes the canonical schema. Build and browser-test light/dark mobile/desktop, verify sitemap and CTA and the typed data contract.
+- Acceptance: fixtures include quoted multiline CSV, current and legacy aliases, duplicate SKU, missing prices and images, image-only metadata, invalid or colliding headers, malformed inputs and bounds. Recipe passes the canonical schema. Build and browser-test light/dark mobile/desktop, verify sitemap and CTA and the typed data contract.
 
 ## Phase 2: internal pilot and live acceptance
 1. Set up one isolated personal/self-hosted workspace, approved run runtime and company-specific rules.

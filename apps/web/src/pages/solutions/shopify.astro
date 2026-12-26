@@ -15,7 +15,7 @@ const initial = reviewLaunchCsv(SAMPLE_CSV);
       <div class="review-board">
         <div>
           <label for="launch-csv">Product export (up to 1 MB, 5,000 rows)</label>
-          <p class="fine">Required columns: Handle, Title, Variant SKU, Variant Price, Image Src. Use sample or non-sensitive data.</p>
+          <p class="fine">Required columns: URL handle, Title, SKU, Price, Product image URL. Legacy export headers also work. Use sample or non-sensitive data.</p>
           <textarea id="launch-csv" rows="9" spellcheck="false" maxlength="1000000">{SAMPLE_CSV}</textarea>
           <div class="actions"><button class="btn" id="run-review" type="button" disabled>Check the export</button><button class="btn quiet" id="reset-review" type="button" disabled>Load sample</button></div>
           <noscript><p class="fine">Enable JavaScript to run the local checker. The sample results are shown.</p></noscript>

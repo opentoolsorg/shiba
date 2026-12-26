@@ -51,3 +51,33 @@ test('image continuation does not hide incomplete variants or unrecognized data'
   const expected = ['Variant SKU needs confirmation', 'Missing or invalid variant price'];
   assert.deepEqual(report.findings.map((f) => [f.row, f.check]), [3,4,5,7].flatMap((row) => expected.map((check) => [row, check])));
 });
+
+
+test('current Shopify export headers and legacy headers produce identical findings', () => {
+  const current = 'URL handle,Title,SKU,Price,Product image URL,Image position,Image alt text,Option1 name,Option1 value,Variant image URL\n'
+    + 'a,Shirt,A,12.00,https://example.com/a.png,1,Front,Size,S,\n'
+    + 'a,,,,https://example.com/b.png,2,Back,,,\n'
+    + 'a,,,,https://example.com/c.png,3,Side,Size,M,\n'
+    + 'a,,,,https://example.com/d.png,4,Detail,,,https://example.com/variant.png';
+  const legacy = current.replace('URL handle,Title,SKU,Price,Product image URL,Image position,Image alt text,Option1 name,Option1 value,Variant image URL', 'Handle,Title,Variant SKU,Variant Price,Image Src,Image Position,Image Alt Text,Option1 Name,Option1 Value,Variant Image');
+  const report = reviewLaunchCsv(current);
+  assert.deepEqual(report, reviewLaunchCsv(legacy));
+  assert.equal(report.products, 1);
+  assert.equal(report.rows, 4);
+  assert.deepEqual(report.findings.map((f) => [f.row, f.check]), [
+    [4, 'Variant SKU needs confirmation'], [4, 'Missing or invalid variant price'],
+    [5, 'Variant SKU needs confirmation'], [5, 'Missing or invalid variant price'],
+  ]);
+});
+
+test('reject duplicate current and legacy aliases before selecting column values', () => {
+  const currentHeader = 'URL handle,Title,SKU,Price,Product image URL,Image position,Image alt text';
+  for (const alias of ['Handle', 'Variant SKU', 'Variant Price', 'Image Src', 'Image Position', 'Image Alt Text', 'SKU']) {
+    assert.throws(() => reviewLaunchCsv(currentHeader + ',' + alias + '\na,Shirt,A,12,https://example.com/a.png,1,Front,conflict'), /Duplicate CSV headers/);
+  }
+});
+
+test('mixed supported header names, whitespace and BOM are understood', () => {
+  const report = reviewLaunchCsv('\uFEFF URL handle , Title ,Variant SKU,Price,Image Src\na,Shirt,A,12,https://example.com/a.png');
+  assert.deepEqual(report.findings, []);
+});
