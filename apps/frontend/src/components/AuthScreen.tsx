@@ -12,6 +12,7 @@ import { authClient } from "../auth-client";
 import { invitationFromHash, signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
 import { forgetSignedInAccount } from "../early-reads";
+import { keepLinkedTeam } from "../linked-team";
 import { AccessRequestForm } from "./AccessRequestForm";
 import { ShibaFigure } from "./ShibaMark";
 
@@ -89,6 +90,7 @@ const wayOutClass = "min-h-11 rounded-full border border-(--border-1) px-4 text-
 export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: { onSignedIn: () => void; invitationToken?: string }): JSX.Element {
   const initialInvitation = suppliedInvitation && /^[a-f0-9]{64}$/.test(suppliedInvitation) ? suppliedInvitation : invitationFromHash();
   const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(suppliedInvitation));
+  const [team] = useState(keepLinkedTeam);
   const [resetToken, setResetToken] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("token") ?? "",
   );
@@ -413,7 +415,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             </div>
           </>
         ) : null}
-        {mode === "request" ? <AccessRequestForm email={email.trim()} name={name.trim()} /> : <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
+        {mode === "request" ? <AccessRequestForm email={email.trim()} name={name.trim()} team={team} /> : <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
           {!checkEmail && mode !== "signin" && mode !== "forgot" && mode !== "reset" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Name

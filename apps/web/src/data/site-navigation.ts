@@ -3,6 +3,7 @@ import {
 	File02Icon, GithubIcon, ListViewIcon, Mail01Icon, MicroscopeIcon, News01Icon, Note01Icon, PlayCircleIcon, PlugSocketIcon, Rocket01Icon,
 	Shield01Icon, SourceCodeIcon, Store01Icon, ThumbsUpIcon, UserAdd01Icon, UserGroupIcon, UserMultiple02Icon, Wrench01Icon,
 } from '@hugeicons/core-free-icons';
+import type { BusinessType } from '@shiba/shared';
 import type { Coat } from '../lib/crew';
 import { AGENT_GROUPS } from './agents';
 import { BUSINESSES } from './businesses';
@@ -36,6 +37,8 @@ export const EARLY = { label: 'Get early access', href: '/waitlist/' };
 export const APP_URL = 'https://app.tryshiba.dev/tasks/';
 /** The form to ask for an invitation, in the app. */
 export const ACCESS_URL = new URL('/app/?access=request', APP_URL).href;
+/** Opens the setup of the app with one ready team, or the same form for a person with no account. */
+export const teamUrl = (type: BusinessType) => `${ACCESS_URL}&team=${type}`;
 
 /** The one menu that every page shares, the docs included. */
 export const SITE_MENU: SiteMenu[] = [

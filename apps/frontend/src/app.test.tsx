@@ -517,6 +517,47 @@ describe("app Work and Threads routing", () => {
     expect(paths).not.toContain("/api/custom-endpoints");
   });
 
+  describe("a team from the website", () => {
+    const actor = "owner@example.com";
+    const first = `ws_${"b".repeat(24)}`;
+    const second = `ws_${"c".repeat(24)}`;
+    /** Opens the link of "Use this team" as a signed-in person with these roles, one for each workspace. */
+    const follow = (roles: Record<string, "owner" | "member">) => {
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      window.history.replaceState(null, "", "/app/?access=request&team=agencies");
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: Object.entries(roles).map(([id, role]) => ({ workspaceId: id, name: id === first ? "Design team" : "Sales team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role, version: 1, joinedAt: 1 } })) });
+        if (path.endsWith("/start")) return Response.json({ start: { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: [actor], guidance: { instructions: false, voice: false }, starterEmployees: {}, business: null } });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+    };
+
+    it("opens the setup with that team, also when the person used the personal workspace last", async () => {
+      localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(actor)}`, "1");
+      follow({ [first]: "owner" });
+      await screen.findByText(/^You chose “Agency or studio” on the website/);
+      screen.getByRole("heading", { name: "Set up Design team" });
+      expect(window.location.pathname + window.location.search).toBe("/home/");
+    });
+
+    it("opens it in a workspace that the person manages", async () => {
+      follow({ [first]: "member", [second]: "owner" });
+      await screen.findByText(/^You chose “Agency or studio” on the website/);
+      screen.getByRole("heading", { name: "Set up Sales team" });
+    });
+
+    it("tells a member who can add the team", async () => {
+      render(<Toaster />);
+      follow({ [first]: "member" });
+      await screen.findByText("Only an owner or admin can add the team “Agency or studio”. Send them the link that you followed.");
+      expect(localStorage.getItem("shiba:linked-team")).toBeNull();
+    });
+  });
+
   it("keeps the roster open when a landing thread resume finishes after navigation", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/");

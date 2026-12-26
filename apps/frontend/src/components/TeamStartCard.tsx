@@ -8,6 +8,7 @@ import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { lazyView } from "../lazy-view";
+import { forgetLinkedTeam, linkedTeam } from "../linked-team";
 import { isTeamStartAsked, TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
@@ -193,7 +194,9 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
   const heading = useRef<HTMLHeadingElement>(null);
   const { business } = status;
   // A new workspace starts with this question. One that already works gets it as a step.
-  const [asking, setAsking] = useState(business === null && !saved.later && !status.firstResult && !status.employeeAnswered);
+  // A team that the person chose on the website opens it too.
+  const [linked, setLinked] = useState(() => (business === undefined ? undefined : linkedTeam()));
+  const [asking, setAsking] = useState(Boolean(linked) || (business === null && !saved.later && !status.firstResult && !status.employeeAnswered));
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<string>();
   const [listed, setListed] = useState(false);
@@ -210,6 +213,11 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
   const showSetup = (open: boolean) => {
     heading.current?.focus();
     setAsking(open);
+  };
+  // The person saved, closed or changed it, so the team from the website does not open again.
+  const answerLinked = () => {
+    forgetLinkedTeam();
+    setLinked(undefined);
   };
   const employee = props.onChatWithEmployee
     ? { label: "Chat with an employee", run: props.onChatWithEmployee }
@@ -264,17 +272,22 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
   const mainClass = quiet ? viewButtonClass : primaryButtonClass;
   if (asking)
     return (
-      <StartFrame title={`Set up ${props.workspaceName}`} detail="Say what kind of business it is. Shiba prepares AI employees for it." onHide={onHide} headingRef={heading}>
+      <StartFrame title={`Set up ${props.workspaceName}`} detail={!linked ? "Say what kind of business it is. Shiba prepares AI employees for it."
+        : `You chose “${STARTER_PACKS[linked].name}” on the website.${business && business.type !== linked ? ` This workspace is set up for “${STARTER_PACKS[business.type].name}” now. Its rules change when you save.` : " Nothing is added before you save."}`}
+        onHide={() => { answerLinked(); onHide(); }} headingRef={heading}>
         <BusinessSetup
           workspaceId={props.workspaceId}
           actorId={props.actorId}
           status={status}
           primaryClass={mainClass}
+          onOtherType={answerLinked}
           onLater={() => {
+            answerLinked();
             showSetup(false);
             onSave({ later: true });
           }}
           onSaved={(start, employeesAdded) => {
+            answerLinked();
             showSetup(false);
             onSave({ first: undefined });
             onStatus(start);

@@ -3,6 +3,7 @@ import type { BusinessType, TeamStartStatus } from "@shiba/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Toaster } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepLinkedTeam, linkedTeam } from "../linked-team";
 import { showTeamStart } from "../team-start-saved";
 import { FIRST_WORK } from "./first-work";
 import { TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
@@ -328,6 +329,71 @@ describe("the first steps of a workspace", () => {
     press("Save and add 2 employees");
     await screen.findByText("2 of 6 steps done");
     expect(sessionStorage).toHaveLength(0);
+  });
+
+  /** The person followed "Use this team" on the website. */
+  const follow = (team: BusinessType) => {
+    window.history.replaceState(null, "", `/app/?access=request&team=${team}`);
+    keepLinkedTeam();
+    window.history.replaceState(null, "", "/home/");
+  };
+
+  it("starts with the team that the person chose on the website, and adds it only after Save", async () => {
+    follow("agencies");
+    open(NEW);
+    await screen.findByText("You chose “Agency or studio” on the website. Nothing is added before you save.");
+    expect(screen.getAllByRole<HTMLInputElement>("radio").map((radio) => [radio.value, radio.checked])).toEqual([["agencies", true]]);
+    press("Continue");
+    await screen.findByRole("heading", { name: "Check this before you save" });
+    expect(calls()).toEqual([]);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: ["client-report-writer"], start: AGENCY }));
+    press("Save and add 3 employees");
+    await screen.findByText("2 of 6 steps done");
+    expect(calls()).toEqual([[expect.stringMatching(/\/business$/), expect.objectContaining({ type: "agencies", employees: ["client-report-writer", "proposal-writer", "notes-to-tasks-writer"] })]]);
+    expect(linkedTeam()).toBeUndefined();
+  });
+
+  it("opens the website's team in a workspace that has another type, says what changes, and stays closed after Not now", async () => {
+    const shop: TeamStartStatus = { ...DONE, business: { type: "e-commerce", website: "", firstWork: "chat" } };
+    follow("agencies");
+    open(shop);
+    await screen.findByText(/This workspace is set up for “Shop or online shop” now\. Its rules change when you save\.$/);
+    press("Not now");
+    expect(linkedTeam()).toBeUndefined();
+    cleanup();
+    open(shop);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.queryByText(/on the website/)).toBeNull();
+  });
+
+  it("keeps another type that the person picks after the link", async () => {
+    follow("agencies");
+    open(NEW);
+    fireEvent.click(await screen.findByRole("button", { name: "Show all types" }));
+    choose(/^Law office/);
+    // The words about the first choice go away with it.
+    expect(screen.queryByText(/on the website/)).toBeNull();
+    cleanup();
+    open(NEW);
+    expect((await screen.findByRole<HTMLInputElement>("radio", { name: /^Law office/ })).checked).toBe(true);
+  });
+
+  it("uses the newest choice for this visit when the browser refuses to store it", () => {
+    follow("agencies");
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    follow("law-offices");
+    refuse.mockRestore();
+    expect(linkedTeam()).toBe("law-offices");
+    follow("agencies");
+    expect(linkedTeam()).toBe("agencies");
+  });
+
+  it("does not open a choice from the website that is two weeks old", () => {
+    follow("agencies");
+    expect(linkedTeam()).toBe("agencies");
+    vi.useFakeTimers({ now: Date.now() + 15 * 24 * 60 * 60 * 1000 });
+    expect(linkedTeam()).toBeUndefined();
+    vi.useRealTimers();
   });
 
   it("keeps the open form when the tab gets focus and the other steps are done", async () => {

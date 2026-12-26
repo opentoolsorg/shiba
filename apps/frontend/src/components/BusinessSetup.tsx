@@ -17,6 +17,7 @@ import {
 } from "@shiba/shared";
 import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { linkedTeam } from "../linked-team";
 import { teamStartKey } from "../team-start-saved";
 import { teamWorkspaceRequest } from "../team-workspaces-client";
 import { Field, fieldClass } from "./jobs/job-ui";
@@ -65,7 +66,7 @@ function keptAnswers(key: string): Partial<Answers> {
   }
 }
 
-export function BusinessSetup({ workspaceId, actorId, status, primaryClass = primaryButtonClass, onSaved, onLater }: {
+export function BusinessSetup({ workspaceId, actorId, status, primaryClass = primaryButtonClass, onSaved, onLater, onOtherType }: {
   workspaceId: string;
   actorId: string;
   status: TeamStartStatus;
@@ -73,11 +74,18 @@ export function BusinessSetup({ workspaceId, actorId, status, primaryClass = pri
   primaryClass?: string;
   onSaved: (start: TeamStartStatus, employeesAdded: boolean) => void;
   onLater: () => void;
+  /** The person picked another type than the one that the form started with, or changed it again. */
+  onOtherType: () => void;
 }): JSX.Element {
   // Home reads its status again when the tab gets focus. A form that is open keeps its fields.
   const [{ guidance, business, starterEmployees, aiReady }] = useState(status);
   const key = teamStartKey(workspaceId, actorId);
-  const [kept] = useState(() => keptAnswers(key));
+  const [kept] = useState<Partial<Answers>>(() => {
+    const answers = keptAnswers(key);
+    const linked = linkedTeam();
+    // A team from the website is newer than these answers. The employees that were left out belong to the other type.
+    return linked && linked !== answers.type ? { ...answers, type: linked, skipped: [] } : answers;
+  });
   const [type, setType] = useState(kept.type ?? business?.type);
   const [facts, setFacts] = useState(kept.facts ?? {});
   const [website, setWebsite] = useState(kept.website ?? business?.website ?? "");
@@ -246,6 +254,7 @@ export function BusinessSetup({ workspaceId, actorId, status, primaryClass = pri
 
   const choose = (next: BusinessType) => {
     if (next === type) return;
+    onOtherType();
     setType(next);
     setSkipped([]);
   };
