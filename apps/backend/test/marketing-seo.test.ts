@@ -27,6 +27,14 @@ describe.skipIf(!built)("marketing SEO (built dist)", () => {
 		expect(robots).toMatch(/Disallow: \/app\//);
 	});
 
+	it("robots.txt blocks no page that the sitemap lists", () => {
+		const blocked = [...page("robots.txt").matchAll(/^Disallow: (\S+)$/gm)].map((match) => match[1] ?? "");
+		const listed = [...page("sitemap.xml").matchAll(/<loc>https:\/\/tryshiba\.dev([^<]*)<\/loc>/g)].map((match) => match[1] ?? "");
+		expect(blocked).toContain("/app/");
+		expect(listed).toContain("/agents/");
+		expect(listed.filter((path) => blocked.some((rule) => path.startsWith(rule)))).toEqual([]);
+	});
+
 	it("custom sitemap lists public HTML pages except API operations, with trailing-slash canonicals", () => {
 		const sitemap = page("sitemap.xml");
 		const locs = [...sitemap.matchAll(/<loc>https:\/\/tryshiba\.dev([^<]*)<\/loc>/g)].flatMap((match) => match[1] ? [match[1]] : []);
