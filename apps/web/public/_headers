@@ -1,3 +1,9 @@
+# Search engines must index tryshiba.dev only, not the copies on pages.dev.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
+
 /mascot-preview/
   X-Robots-Tag: noindex
 

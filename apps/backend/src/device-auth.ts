@@ -195,11 +195,16 @@ export async function redeemPairingCode(env: StoreEnv, rawInput: unknown, now = 
   return tokenResponse(env, device, String(row.user_id), now);
 }
 
-async function revokeDeviceTokens(env: StoreEnv, deviceId: string, now: number): Promise<void> {
+async function revokeDeviceTokens(
+  env: StoreEnv,
+  deviceId: string,
+  now: number,
+  reason = "refresh_replay",
+): Promise<void> {
   await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
-      "UPDATE mobile_devices SET revoked_at=COALESCE(revoked_at,?),revoked_reason=COALESCE(revoked_reason,'refresh_replay') WHERE device_id=?",
-    ).bind(now, deviceId),
+      "UPDATE mobile_devices SET revoked_at=COALESCE(revoked_at,?),revoked_reason=COALESCE(revoked_reason,?) WHERE device_id=?",
+    ).bind(now, reason, deviceId),
     env.AGENT_AUDIT.prepare(
       "UPDATE device_refresh_tokens SET revoked_at=COALESCE(revoked_at,?) WHERE device_id=?",
     ).bind(now, deviceId),
@@ -244,10 +249,9 @@ export async function refreshDeviceToken(env: StoreEnv, refreshToken: string, no
     .bind(now, deviceId)
     .run();
   // Rotation is high-frequency; opportunistically bound credential/table growth.
+  // A used token stays until it expires: without its row, a replay cannot revoke the device.
   await env.AGENT_AUDIT.batch([
-    env.AGENT_AUDIT.prepare(
-      "DELETE FROM device_refresh_tokens WHERE expires_at<? OR (rotated_at IS NOT NULL AND COALESCE(grace_until,0)<?)",
-    ).bind(now, now - 24 * 60 * 60_000),
+    env.AGENT_AUDIT.prepare("DELETE FROM device_refresh_tokens WHERE expires_at<?").bind(now),
     env.AGENT_AUDIT.prepare("DELETE FROM device_pairing_codes WHERE expires_at<?").bind(
       now - 24 * 60 * 60_000,
     ),
@@ -313,4 +317,24 @@ export async function revokeDevice(
     ).bind(now, deviceId),
   ]);
   return true;
+}
+
+/** The paired devices of every person that still work. The caller must be a deployment operator. */
+export async function listAllActiveDevices(env: StoreEnv): Promise<StoredDevice[]> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    "SELECT * FROM mobile_devices WHERE revoked_at IS NULL ORDER BY user_id, created_at DESC",
+  ).all<Record<string, unknown>>();
+  return (rows.results ?? []).map(rowDevice);
+}
+
+/** Ends a device of any person. The caller must be a deployment operator. Returns its owner, or null when nothing changed. */
+export async function revokeDeviceAsOperator(
+  env: StoreEnv,
+  deviceId: string,
+  now = Date.now(),
+): Promise<string | null> {
+  const device = await getDevice(env, deviceId);
+  if (!device || device.revokedAt !== null) return null;
+  await revokeDeviceTokens(env, deviceId, now, "operator_revoked");
+  return device.userId;
 }

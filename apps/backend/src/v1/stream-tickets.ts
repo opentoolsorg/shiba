@@ -1,3 +1,4 @@
+import { isDeviceActive } from "../device-auth.js";
 import type { Env } from "../env.js";
 import type { V1Principal } from "../v1-auth.js";
 import type { V1Context } from "./context.js";
@@ -49,6 +50,9 @@ export async function principalForStreamTicket(
       typeof parsed.expiresAt !== "number" ||
       parsed.expiresAt <= Date.now()
     )
+      return null;
+    // The device can be revoked after it got the ticket.
+    if (typeof parsed.deviceId === "string" && !(await isDeviceActive(env, parsed.deviceId)))
       return null;
     return {
       principal: parsed.userId,

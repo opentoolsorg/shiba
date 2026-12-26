@@ -240,7 +240,16 @@ async function executeInTab(tabId: number, input: BrowserInput, expectedHost: st
       element.scrollIntoView({ block: "center", inline: "center" });
       const disabled = element.matches(":disabled,[aria-disabled='true']");
       if (disabled) return { ok: false, action, url: location.href, error: "Element is disabled." };
-      if (action === "click") { element.click(); return { ok: true, action, url: location.href }; }
+      if (action === "click") {
+        // Shiba asks the person first only when the selector itself says "submit".
+        const control = element.closest("button,input") ?? element.closest("label")?.control;
+        const button = control as HTMLButtonElement | HTMLInputElement | null | undefined;
+        if (button?.form && (button.type === "submit" || button.type === "image") && !/submit/i.test(selector as string)) {
+          return { ok: false, action, url: location.href, error: "This element submits a form. Use a selector that contains \"submit\", such as button[type=\"submit\"], so that the person can approve it." };
+        }
+        element.click();
+        return { ok: true, action, url: location.href };
+      }
       if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element.isContentEditable)) return { ok: false, action, url: location.href, error: "Element cannot receive text." };
       element.focus();
       if (element.isContentEditable) element.textContent = text as string;
