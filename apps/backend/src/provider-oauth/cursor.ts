@@ -66,7 +66,7 @@ export async function pollCursorOnce(
   verifier: string,
 ): Promise<{ status: "pending" } | { status: "connected"; record: UserOAuthRecord }> {
   const url = `${CURSOR_POLL_URL}?uuid=${encodeURIComponent(uuid)}&verifier=${encodeURIComponent(verifier)}`;
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (response.status === 404) {
     return { status: "pending" };
   }
@@ -96,7 +96,7 @@ export async function pollCursorOAuth(
     await sleep(delay);
     try {
       const url = `${CURSOR_POLL_URL}?uuid=${encodeURIComponent(uuid)}&verifier=${encodeURIComponent(verifier)}`;
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if (response.status === 404) {
         consecutiveErrors = 0;
         delay = Math.min(delay * POLL_BACKOFF, POLL_MAX_DELAY_MS);
@@ -127,6 +127,7 @@ export async function pollCursorOAuth(
 
 export async function refreshCursorToken(refreshToken: string): Promise<UserOAuthRecord> {
   const response = await fetch(CURSOR_REFRESH_URL, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: { Authorization: `Bearer ${refreshToken}`, "Content-Type": "application/json" },
     body: "{}",

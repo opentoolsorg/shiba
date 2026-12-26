@@ -9,6 +9,7 @@ export async function fetchAgentsMd(
   const base = (apiBase ?? "https://api.github.com").replace(/\/$/, "");
   const path = `/repos/${owner}/${repo}/contents/AGENTS.md`;
   const response = await fetchImpl(`${base}${path}`, {
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,

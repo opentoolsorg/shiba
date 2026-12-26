@@ -36,7 +36,7 @@ function validateEndpoint(rawUrl: string): string {
 }
 
 export async function discoverXaiEndpoints(): Promise<{ authorizationEndpoint: string; tokenEndpoint: string }> {
-  const response = await fetch(XAI_OAUTH_DISCOVERY_URL, { headers: { Accept: "application/json" } });
+  const response = await fetch(XAI_OAUTH_DISCOVERY_URL, { signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`xAI OAuth discovery failed: ${response.status}`);
   const payload = (await response.json()) as {
     authorization_endpoint?: unknown;
@@ -116,6 +116,7 @@ function jwtIdentity(
 
 async function postToken(tokenEndpoint: string, body: Record<string, string>): Promise<XaiTokenPayload> {
   const response = await fetch(tokenEndpoint, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body).toString(),

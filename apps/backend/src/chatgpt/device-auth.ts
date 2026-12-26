@@ -182,6 +182,7 @@ async function readBody(response: Response): Promise<{ text: string; type: strin
 
 export async function requestDeviceCode(fetchImpl: typeof fetch): Promise<DeviceCodeStart> {
   const response = await fetchImpl(CODEX_DEVICE_USERCODE_URL, {
+    signal: AbortSignal.timeout(10_000),
     method: "POST",
     headers: codexDeviceHeaders("application/json"),
     body: JSON.stringify({ client_id: CODEX_DEVICE_CLIENT_ID }),
@@ -212,6 +213,7 @@ export async function pollDeviceOnce(
   pending: { deviceAuthId: string; userCode: string },
 ): Promise<DevicePoll> {
   const response = await fetchImpl(CODEX_DEVICE_TOKEN_URL, {
+    signal: AbortSignal.timeout(10_000),
     method: "POST",
     headers: codexDeviceHeaders("application/json"),
     body: JSON.stringify({
@@ -225,6 +227,7 @@ export async function pollDeviceOnce(
 
 export async function exchangeDeviceCode(fetchImpl: typeof fetch, code: string, verifier: string): Promise<DeviceCodeTokens> {
   const response = await fetchImpl(CODEX_DEVICE_OAUTH_URL, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: codexDeviceHeaders("application/x-www-form-urlencoded"),
     body: deviceTokenForm(code, verifier),
@@ -244,6 +247,7 @@ export async function exchangeDeviceCode(fetchImpl: typeof fetch, code: string, 
 
 export async function refreshDeviceTokens(fetchImpl: typeof fetch, refreshToken: string): Promise<DeviceCodeTokens> {
   const response = await fetchImpl(CODEX_DEVICE_OAUTH_URL, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: codexDeviceHeaders("application/x-www-form-urlencoded"),
     body: deviceRefreshForm(refreshToken),

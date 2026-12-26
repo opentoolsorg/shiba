@@ -21,7 +21,7 @@ interface GraphLink{linkId:string;roomId:string;externalChannelId:string;externa
 
 export async function teamsGraphToken(env:Env,tenantId:string,fetchImpl:Fetch=fetch):Promise<string>{
   const cfg=teamsSettings(env); if(!cfg) throw new Error("Teams app is not configured.");
-  const r=await fetchImpl(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`,{method:"POST",redirect:"manual",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:cfg.appId,client_secret:cfg.appPassword,grant_type:"client_credentials",scope:"https://graph.microsoft.com/.default"})});
+  const r=await fetchImpl(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`,{method:"POST",signal:AbortSignal.timeout(30_000),redirect:"manual",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:cfg.appId,client_secret:cfg.appPassword,grant_type:"client_credentials",scope:"https://graph.microsoft.com/.default"})});
   const body=await r.json().catch(()=>({})) as {access_token?:string;error_description?:string};
   if(!r.ok||!body.access_token) throw new Error(body.error_description??`Graph token failed (${r.status}).`);
   return body.access_token;
