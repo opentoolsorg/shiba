@@ -1031,7 +1031,11 @@ describe("employee tool local workflow", () => {
     it("describes approval depending on the arguments when a ticket can include a reply", () => {
       expect(appActionCatalogEffect(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket")).toBe("depends_on_arguments");
       expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { subject: '"comment": approved', status: "closed" })).toBe("free_form");
-      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { ticket: { comment: { body: "Reply" } } })).toBeNull();
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { ticket_id: 42, ticket: { comment: { body: "Reply", public: true }, safe_update: true } })).toBeNull();
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { ticket: { comment: { body: "Reply" }, status: "solved", assignee_id: 42 } })).toBe("free_form");
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { comment: { body: "Reply", author_id: 23 } })).toBe("free_form");
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { custom_fields: [{ comment: "Not a reply" }] })).toBe("free_form");
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { comment: null, priority: "urgent" })).toBe("free_form");
       expect(appActionCatalogEffect({ ...DEFAULT_APP_ACTION_RULES, free_form: "auto", message: "ask" }, "zendesk", "zendesk.update_ticket")).toBe("depends_on_arguments");
       expect(appActionCatalogEffect(DEFAULT_APP_ACTION_RULES, "shopify", "shopify.create_refund")).toBe("approval_required");
     });
@@ -1095,6 +1099,20 @@ describe("employee tool local workflow", () => {
       expect(importantActionKinds(toolkit, action, args)).toEqual(kinds);
       // One kind on Ask is enough, also when the first kind may run.
       if (kinds.length > 1) expect(heldActionKind({ ...DEFAULT_APP_ACTION_RULES, money: "auto" }, toolkit, action, args)).toBe("delete");
+    });
+
+    it("only dispatches an inferred ticket reply with no unclassified changes", async () => {
+      const employeeId = await connector();
+      const toolSlug = "github.update_ticket";
+      const call = (arguments_: Record<string, unknown>) =>
+        handleEmployeeTools(callRequest(employeeId, "integrations.execute", { ...appArgs, toolSlug, arguments: arguments_ }), env_);
+      const mixed = await call({ ticket_id: 42, comment: { body: "Reply" }, status: "closed" });
+      expect(mixed?.status).toBe(202);
+      expect(await mixed?.json()).toMatchObject({ status: "pending_approval", importantReason: "free_form" });
+      expect(integrations.executeTool).not.toHaveBeenCalled();
+      integrations.searchActions.mockResolvedValueOnce([{ id: toolSlug, service: "github", name: toolSlug }]);
+      expect((await call({ ticket_id: 42, comment: { body: "Reply", public: true } }))?.status).toBe(200);
+      expect(integrations.executeTool).toHaveBeenCalledTimes(1);
     });
 
     it("saves which kinds wait on Auto, and follows the setting at the next action", async () => {

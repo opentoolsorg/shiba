@@ -26,11 +26,34 @@ const FREE_FORM_NAME = word("GRAPH_QL|GRAPHQL|SQL|QUERY|EXECUTE|SCRIPT|PROXY|REQ
 const SAFE_ORDINARY_WRITES = new Set(["GITHUB_CREATE_ISSUE"]);
 /** A ticket update can carry a reply to the customer. */
 const TICKET_NAME = word("TICKETS?|CONVERSATIONS?");
-const REPLY_FIELD = /^(comment|message|reply|body)(?:$|[_-])/i;
-function hasReplyField(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(hasReplyField);
-  if (!value || typeof value !== "object") return false;
-  return Object.entries(value).some(([key, child]) => REPLY_FIELD.test(key) || hasReplyField(child));
+/** An inferred reply is not a license to update every ticket attribute. Only
+ * a known reply envelope and routing/visibility fields can run as a message;
+ * anything else (including status, assignment or author changes) also holds
+ * as an unclassified write. The provider may support many more update fields. */
+const REPLY_CONTAINER = /^(comment|message|reply)$/i;
+const REPLY_TEXT = /^(body|body_text|body_html|html_body|plain_body|comment_text|message_text|reply_text)$/i;
+const TICKET_CONTAINER = /^(ticket|conversation)$/i;
+const TICKET_ROUTE = /^(id|ticket_id|ticketId|conversation_id|conversationId|updated_stamp)$/i;
+function ticketReplyPayload(value: unknown, inReply = false): { reply: boolean; extra: boolean } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { reply: false, extra: true };
+  let reply = false, extra = false;
+  for (const [key, child] of Object.entries(value)) {
+    if (REPLY_TEXT.test(key) || REPLY_CONTAINER.test(key) && typeof child === "string") {
+      if (typeof child === "string") reply = true;
+      else extra = true;
+    } else if (REPLY_CONTAINER.test(key) || !inReply && TICKET_CONTAINER.test(key)) {
+      const nested = ticketReplyPayload(child, inReply || REPLY_CONTAINER.test(key));
+      reply ||= nested.reply;
+      extra ||= nested.extra;
+    } else if (key === "public" || key === "safe_update" && !inReply) {
+      extra ||= typeof child !== "boolean";
+    } else if (!inReply && TICKET_ROUTE.test(key)) {
+      extra ||= typeof child !== "string" && typeof child !== "number";
+    } else if (inReply && key === "uploads") {
+      extra ||= !Array.isArray(child) || child.some((item) => typeof item !== "string");
+    } else extra = true;
+  }
+  return { reply, extra };
 }
 /** Lookup-like operations lack a reliable read-only contract and are held by default. */
 const LOOKUP_VERBS = /^(QUERY|CALCULATE|SHOW|RETRIEVES|SEARCHES)(_|$)/;
@@ -54,7 +77,13 @@ export function importantActionKinds(toolkitSlug: string, toolSlug: string, args
   if (isRepeatableAppRead(toolkitSlug, toolSlug)) return [];
   if (LOOKUP_VERBS.test(name) && !WRITE_WORDS.test(name)) return ["free_form"];
   for (const [kind, words] of IMPORTANT_WORDS) if (words.test(name)) kinds.add(kind);
-  if (TICKET_NAME.test(name) && hasReplyField(args)) kinds.add("message");
+  if (TICKET_NAME.test(name) && !kinds.has("message")) {
+    const payload = ticketReplyPayload(args);
+    if (payload.reply) {
+      if (payload.extra) kinds.add("free_form");
+      kinds.add("message");
+    }
+  }
   if (FREE_FORM_NAME.test(name) || (!kinds.size && !SAFE_ORDINARY_WRITES.has(`${toolkitSlug.toUpperCase()}_${name}`))) kinds.add("free_form");
   return [...kinds];
 }
