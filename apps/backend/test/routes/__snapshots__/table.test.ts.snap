@@ -51,6 +51,7 @@ workspaceResponse | authenticated | * | ^/api/workspaces(?:/|$) | session |
 workspaceBehaviourResponse | authenticated | * | ^/api/workspace-behaviour(?:/|$) | session |
 governanceResponse | authenticated | * | ^/api/governance | session |
 workspaceFactsResponse | authenticated | * | ^/api/admin/workspace-facts(?:/|$) | session | Deployment operator only; the handler checks it.
+peopleAccessResponse | authenticated | * | ^/api/admin/people-access(?:/|$) | session | Deployment operator only; the handler checks it.
 share-late | authenticated | * | ^/api/share$ | session | Second legacy share invocation after ingress policies.
 emailDeliveryResponse | authenticated | * | ^/api/email/delivery-status$ | session |
 seedResponse | authenticated | * | ^/api/first-run-seed$ | session |
@@ -155,7 +156,6 @@ provider-callback | model | * | ^/api/integrations/provider/callback$ | public |
 provider | model | * | ^/api/integrations/provider(?:$|/(?!callback$)) | session |
 sentryResponse | model | * | ^/api/sentry/webhook$ | signature |
 agents | model | * | ^/agents/ | session |
-agentResponse | model | * | ^/ | session | SDK inspects request and returns null when not applicable.
 apiMiss | model | * | ^/api/ | session |
 public-static | model | GET | ^/(?:$|index\\.html$|(?:waitlist|why-shiba)(?:/|/index\\.html)?$|docs(?:/|$)|(?:_astro|assets|pagefind)/|favicon(?:\\.ico|\\.svg|-32x32\\.png)$|robots\\.txt$|sitemap(?:-index|-0)?\\.xml$|llms\\.txt$|404\\.html$) | public | Read-only public site assets under the existing ingress policy.
 public-static-head | model | HEAD | ^/(?:$|index\\.html$|(?:waitlist|why-shiba)(?:/|/index\\.html)?$|docs(?:/|$)|(?:_astro|assets|pagefind)/|favicon(?:\\.ico|\\.svg|-32x32\\.png)$|robots\\.txt$|sitemap(?:-index|-0)?\\.xml$|llms\\.txt$|404\\.html$) | public | Read-only public site assets under the existing ingress policy.

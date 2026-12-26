@@ -1,4 +1,5 @@
 import type { Env } from "../env.js";
+import { fetchNoRedirect } from "../no-redirect-fetch.js";
 import { enqueue } from "../platform/queues.js";
 import { redactSecrets } from "../security.js";
 import { buildDeliveryHeaders, signWebhookPayload } from "./signing.js";
@@ -44,7 +45,8 @@ export async function executeWebhookDelivery(env: Env, message: WebhookQueueMess
     // A saved address can be older than the rule that refuses it now.
     const destination = validateWebhookDestination(sub.url);
     if (!destination.ok) throw new Error(destination.reason);
-    response = await fetch(sub.url, { method: "POST", headers, body });
+    // A redirect can lead to a host that the check above refuses.
+    response = await fetchNoRedirect(fetch, sub.url, { method: "POST", headers, body });
   } catch (error) {
     const detail = redactSecrets(error instanceof Error ? error.message : String(error));
     return handleFailure(env, delivery.id, message.attempt, null, detail);

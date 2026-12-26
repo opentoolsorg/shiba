@@ -1,5 +1,7 @@
 import { governanceResourceKindSchema } from "@shiba/shared";
 import type { Env } from "./env.js";
+import { attachmentResponse } from "./files/attachment-response.js";
+import { getFile, readStoredFile } from "./files/files-store.js";
 import { GovernanceError } from "./governance/governance-store.js";
 import { createShareLink, resolveShareLinkByToken } from "./governance/share-links-store.js";
 import { isAuthorizedRequest, requireJsonContentType, resolveUserId } from "./request-auth.js";
@@ -22,15 +24,13 @@ export async function handleShare(request: Request, env: Env): Promise<Response 
     if (!row) return json({ error: "Share link not found." }, 404);
     if (publicFile || apiFile) {
       if (row.resourceKind !== "file") return json({ error: "Share link not found." }, 404);
-      const bucket = env.FILES ?? env.ARTIFACTS;
-      if (!bucket) return json({ error: "File storage unavailable." }, 503);
-      const object = await bucket.get(`files/${row.workspaceId}/${row.resourceId}`);
+      // A manager can name any id in a share request, so the file itself decides what is shared.
+      const file = await getFile(env, row.resourceId);
+      if (file?.workspaceId !== row.workspaceId || file.scope !== "workspace" || file.archivedAt)
+        return json({ error: "Share link not found." }, 404);
+      const object = await readStoredFile(env, file.id);
       if (!object) return json({ error: "Share link not found." }, 404);
-      const headers = new Headers();
-      headers.set("Content-Type", object.httpMetadata?.contentType ?? "application/octet-stream");
-      headers.set("Cache-Control", "private, max-age=60");
-      headers.set("Content-Disposition", "inline");
-      return new Response(object.body, { status: 200, headers });
+      return attachmentResponse(object.body, file.name, "application/octet-stream");
     }
     return json({
       kind: row.resourceKind,

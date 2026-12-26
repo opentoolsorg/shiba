@@ -112,6 +112,10 @@ describe("egress branch", () => {
         )
       ).status,
     ).toBe(403);
+    for (const path of ["/auth/exchange%5Fuser%5Fapi%5Fkey", "/auth/exchange%255Fuser_api_key", "//auth/Exchange_User_API_Key/"]) {
+      const response = await forwardCursorSubscription(new Request(`https://api2.cursor.sh${path}`, { method: "POST", body: "{}" }), env);
+      expect(response.status, path).toBe(403);
+    }
     expect(
       (
         await forwardCursorSubscription(

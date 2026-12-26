@@ -128,7 +128,10 @@ into a password field on focus. Use a saved sign-in, a masked card or Take over.
 settle. The snapshot contains text plus interactive elements keyed by
 ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 `browser_click` and `browser_type` accept either a selector (with the existing
-approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
+approval gate) or one fresh ref. For a selector, the DO inspects the element on
+the page: without an approval it refuses a click that submits a form and text in
+a credential field. An employee session skips this check, because the tool level
+of the employee already asks. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
 server-owned snapshot metadata. Ref targets expose and persist only the
 redacted display label copy shown in the snapshot. Exact canonical labels are
@@ -293,7 +296,8 @@ OTP, and payment-card fields are refused both before transport and in the
 page. Results are schema-normalized, bound to the queued action, capped, and
 read output is explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the
 model. Native form submission and password-like typing still use Shiba
-approval. The extension does not use imported cookies itself; ordinary Chrome
+approval: the extension refuses a click that submits a form unless the selector
+says `submit`, because Shiba asks the person for each such selector. The extension does not use imported cookies itself; ordinary Chrome
 session state remains under the human browser profile and never enters the
 Worker. MV3 termination during a long approval can still lose the in-flight
 continuation promise; the command expiry remains the safe failure boundary and

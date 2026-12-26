@@ -44,6 +44,7 @@ export * from "./den.js";
 export * from "./desktop-bridge.js";
 export * from "./desktop-connection-label.js";
 export * from "./device-auth.js";
+export * from "./people-access.js";
 export * from "./discord-installations.js";
 export * from "./dry-run.js";
 export * from "./employee-bundles.js";
