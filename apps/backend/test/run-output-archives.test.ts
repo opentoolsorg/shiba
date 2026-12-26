@@ -213,6 +213,16 @@ describe("bounded private output archive, real SQLite with a native binding fixt
     expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives WHERE released_at IS NULL").get()).toEqual({ n: 2 });
   });
 
+  it("never refunds the reservation when the room does not freeze after 4 tries", async () => {
+    const f = await fixture(); await f.publisher();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const busy = new Error("room is busy");
+    const freeze = vi.spyOn(f.room(), "releaseRunOutputArchive").mockRejectedValue(busy);
+    await expect(releaseRunOutputArchiveCapacity(f.env, { ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "error" })).rejects.toBe(busy);
+    expect(freeze).toHaveBeenCalledTimes(4);
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations WHERE released_at IS NOT NULL").get()).toEqual({ n: 0 });
+  });
+
   it.each(["completed", "unknown"] as const)("never releases capacity early for a %s run", async (status) => {
     const f = await fixture(); await f.publisher();
     await releaseRunOutputArchiveCapacity(f.env, { ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status });

@@ -15,7 +15,8 @@
  *   log.info("audit.prune", { deleted: auditDeleted });
  *
  * Extra positional args are normalized into fields: an `Error` becomes
- * `error: { name, message, stack }` (redacted, stack capped), a plain
+ * `error: { name, message, stack, cause }` (redacted, stack capped; a cause
+ * contains only allowlisted names and codes), a plain
  * object is merged field-by-field, and strings/scalars join `detail`.
  * Per-call fields override context fields of the same name; the envelope
  * keys (`ts`, `level`, `service`, `msg`) always win.
@@ -47,6 +48,7 @@ export function currentLogContext(): LogContextFields | undefined {
 }
 
 const MAX_ERROR_STACK = 2000;
+const MAX_ERROR_CAUSES = 2;
 const MAX_DEPTH = 6;
 
 function definedEntries(fields: LogContextFields): Record<string, unknown> {
@@ -57,6 +59,27 @@ function definedEntries(fields: LogContextFields): Record<string, unknown> {
   return out;
 }
 
+// Causes are provider-controlled: even names, codes and apparent stack frames can contain
+// private data. Only fixed diagnostic labels may reach logs, not arbitrary provider strings.
+const SAFE_CAUSE_NAMES = new Set([
+  "Error", "AggregateError", "TypeError", "RangeError", "ReferenceError",
+  "SyntaxError", "URIError", "EvalError", "AbortError", "TimeoutError",
+]);
+const SAFE_CAUSE_CODES = new Set([
+  "ABORT_ERR", "ECONNABORTED", "ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH",
+  "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "EPIPE", "ETIMEDOUT",
+]);
+
+function serializeCause(cause: Error, causes: number): Record<string, unknown> {
+  const code = (cause as { code?: unknown }).code;
+  const name = cause.name;
+  return {
+    name: SAFE_CAUSE_NAMES.has(name) ? name : "Error",
+    ...(typeof code === "string" && SAFE_CAUSE_CODES.has(code) ? { code } : {}),
+    ...(causes > 1 && cause.cause instanceof Error ? { cause: serializeCause(cause.cause, causes - 1) } : {}),
+  };
+}
+
 function serializeError(error: Error): Record<string, unknown> {
   const out: Record<string, unknown> = {
     name: error.name,
@@ -65,6 +88,7 @@ function serializeError(error: Error): Record<string, unknown> {
   if (typeof error.stack === "string" && error.stack !== "") {
     out.stack = redactSecrets(error.stack.slice(0, MAX_ERROR_STACK));
   }
+  if (error.cause instanceof Error) out.cause = serializeCause(error.cause, MAX_ERROR_CAUSES);
   return out;
 }
 

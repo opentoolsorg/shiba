@@ -96,12 +96,31 @@ functions — plain TypeScript stays the default.
 
 The Promise boundary is `apps/backend/src/effect/runtime.ts`
 (`runWorkerEffect`, `tryRunPromise`, `effectWithSignal`). Pass
-`runWorkerEffect` a `signal` when a person can stop the work. Hono routes,
+`runWorkerEffect` a `signal` when a person can stop the work. Routes,
 Durable Object methods, the frontend and `@shiba/sdk` stay Promise/plain-TS,
 and no Effect type crosses into them.
 
 `runWorkerEffect` converts all failures — tagged errors, defects and
 interruption — into `RunFailure` using the existing `RunErrorCode` vocabulary.
+The original error stays its `cause`, for the logs only. It can hold secrets, so
+it is not enumerable. `obs/log.ts` writes only allowlisted diagnostic names and
+codes, never its message, stack or arbitrary provider fields. Never send it to a person.
+
+Rules for new Effect code:
+
+- Read the installed source first (`apps/backend/node_modules/effect`, version
+  4). Examples for version 2 or 3 are wrong here. `.agents/skills/effect/SKILL.md`
+  is the checklist for this work.
+- Give a reusable function a name: `Effect.fn("Preview.take")`.
+- Every retry has an end. Use `withRetry`, except when the service says how long
+  to wait (Teams, Slack).
+- Pass the stop signal to every wait that a person can stop.
+- Keep an API handler thin: read the request, call one function, translate the
+  error.
+- Test time with `TestClock` from `effect/testing`, not with a real wait.
+  `tool-chrome-browser.test.ts` has an example.
+
+Change old code to these rules only when you work there anyway.
 
 The Effect seams are:
 
@@ -110,11 +129,13 @@ The Effect seams are:
 | `packages/shared/src/api/v1` | the `/api/v1` contract: `HttpApi` groups and their schemas |
 | `apps/backend/src/api/v1` | the handlers of that contract, built with `Layer` |
 | `effect/runtime.ts`, `run-errors.ts` | the Promise boundary and the tagged run error |
-| `sandbox/lifecycle.ts` | `acquireRelease` for containers |
+| `sandbox/lifecycle.ts` | `acquireRelease` for containers. Only tests call it now; a live run cleans up in `executeDelegatedTask` |
+| `preview/with-static-preview.ts` | the file server, port and browser of a preview, always closed |
 | `harness/retry.ts` | the one retry law: capped exponential backoff with full jitter. `http-retry.ts` runs on it, so a new HTTP retry must not write its own wait formula |
 | `agents/orchestrator.ts` (`executeDelegatedTask`) | the delegated run and its cancellation |
 | `ai/ai-sdk-language-model.ts` | the Effect `LanguageModel` over the AI SDK, used by `side-question.ts` |
 | `tools/video-gen.ts` | the wait for a paid video job, which a chat stop interrupts |
+| `tools/chrome-browser.ts` | the wait for an action in the person's Chrome, which a chat stop cancels |
 
 Two further seams use Effect Schema validation; see Schema libraries below.
 
@@ -129,7 +150,7 @@ do not introduce `Layer`/`Context.Service` into a module with no injection need.
 
 Suggested future seams: connector/MCP calls, computer-use and browser
 sessions, notification fan-out, and the hand-written retry loops in
-`run-output-archive-release.ts` and `provider-oauth/`. `@effect/platform-*`
+`provider-oauth/`. `@effect/platform-*`
 was removed as unused; do not reintroduce it without a real `Platform` consumer.
 
 ### Schema libraries

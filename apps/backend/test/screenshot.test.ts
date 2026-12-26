@@ -284,6 +284,13 @@ describe("captureRunPreview", () => {
     expect(await captureRunPreview(env, { sandboxId: "sandbox-abc123" }, deps)).toBeNull();
   });
 
+  it("stops the file server when the browser does not start", async () => {
+    const deps = makeDeps();
+    (deps.launch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("no browser left"));
+    expect(await captureRunPreview(makeEnv(), { sandboxId: "sandbox-abc123" }, deps)).toBeNull();
+    expect(deps.proc.kill).toHaveBeenCalledOnce();
+  });
+
   it("closes the browser even when screenshot throws", async () => {
     const env = makeEnv();
     const deps = makeDeps();

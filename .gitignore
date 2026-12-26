@@ -48,6 +48,7 @@ shiba-ai-coworker-docs/
 !.agents/skills/testing-shiba-dashboard/
 !.agents/skills/shiba-ui-polish/
 !.agents/skills/ui-sdk/
+!.agents/skills/effect/
 .claude/
 .tgrep/ 
 audit/

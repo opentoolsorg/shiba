@@ -16,6 +16,7 @@ import {
   RunError,
   runErrorWire,
   toTaggedError,
+  withCause,
   type RunErrorCode,
   type RunErrorWire,
 } from "../run-errors.js";
@@ -46,15 +47,16 @@ export const toRunFailure = (cause: Cause.Cause<unknown>): RunFailure => {
   const defect = Cause.findDefect(cause);
   if (Result.isSuccess(defect)) {
     const { code, message } = classifyRunError(defect.success);
-    return new RunFailure(code, message);
+    return withCause(new RunFailure(code, message), defect.success);
   }
   for (const reason of cause.reasons) {
     if (Cause.isFailReason(reason) && reason.error instanceof RunError) {
-      return new RunFailure(reason.error.code, reason.error.message);
+      return withCause(new RunFailure(reason.error.code, reason.error.message), reason.error.cause);
     }
   }
-  const { code, message } = classifyRunError(Cause.squash(cause));
-  return new RunFailure(code, message);
+  const original = Cause.squash(cause);
+  const { code, message } = classifyRunError(original);
+  return withCause(new RunFailure(code, message), original);
 };
 
 /**
@@ -75,7 +77,7 @@ export async function runWorkerEffect<A, E>(
  * Wrap a legacy promise-returning call (sandbox client, Slack, GitHub)
  * as an Effect failing with a tagged `RunError`. `codeHint` fills in only
  * when classification lands on `internal_error` — an explicit status,
- * quota text, or abort in the error always wins. The thunk receives an
+ * quota text, or abort in the error always wins. The original error stays the `cause`. The thunk receives an
  * AbortSignal that fires when the fiber is interrupted.
  */
 export const tryRunPromise = <A>(
@@ -87,7 +89,7 @@ export const tryRunPromise = <A>(
     catch: (error) => {
       const classified = classifyRunError(error);
       const code = classified.code === "internal_error" && codeHint ? codeHint : classified.code;
-      return toTaggedError(code, classified.message);
+      return toTaggedError(code, classified.message, error);
     },
   });
 
