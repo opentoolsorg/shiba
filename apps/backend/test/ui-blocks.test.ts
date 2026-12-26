@@ -14,7 +14,7 @@ vi.mock("../src/runs-routes.js", () => ({ resolveRunStoreTarget: async () => ({ 
 const block = { version: 1, id: "question", type: "quick_replies", prompt: "Next?", options: [{ id: "keep", label: "Keep" }, { id: "delete", label: "Delete", danger: true }] };
 const answer = { blockId: block.id, optionIds: ["keep"] };
 const close: (() => void)[] = [];
-afterEach(() => { close.splice(0).forEach((fn) => fn()); vi.clearAllMocks(); });
+afterEach(() => { close.splice(0).forEach((fn) => fn()); vi.useRealTimers(); vi.clearAllMocks(); });
 
 function fixture() {
   const { database, sqlite } = customAgentD1({ bare: true });
@@ -100,10 +100,16 @@ describe("ask_ui tool", () => {
   it("returns pending, then polls the same question to an answer without duplicates", async () => {
     const { env, sqlite, fetch } = fixture();
     const resolveRunContext = () => ({ ownerId: "owner", runId: "run", workspaceId: "workspace" });
-    const first = tool(env, { resolveRunContext, waitMs: 0 });
-    expect(await first.call()).toMatchObject({ structuredContent: { status: "pending", blockId: block.id, instruction: expect.stringContaining("do not proceed") } });
-    const next = tool(env, { resolveRunContext, waitMs: 10, pollMs: 10, sleep: async () => { await answerUiBlock(env, "owner", "run", block.id, answer, "web"); } });
-    expect(await next.call()).toMatchObject({ structuredContent: { status: "answered", answer } });
+    vi.useFakeTimers();
+    const next = tool(env, { resolveRunContext });
+    const first = next.call();
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await first).toMatchObject({ structuredContent: { status: "pending", blockId: block.id, instruction: expect.stringContaining("do not proceed") } });
+    const second = next.call();
+    await vi.advanceTimersByTimeAsync(700);
+    await answerUiBlock(env, "owner", "run", block.id, answer, "web");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(await second).toMatchObject({ structuredContent: { status: "answered", answer } });
     expect(await next.call()).toMatchObject({ structuredContent: { status: "answered", answer } });
     expect(sqlite.prepare("SELECT count(*) AS n FROM ui_block_questions").get()).toEqual({ n: 1 });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -113,11 +119,14 @@ describe("ask_ui tool", () => {
 
   it("bounds waiting and handles cancelled questions and unavailable storage", async () => {
     const { env, sqlite } = fixture();
-    let time = 0;
-    const sleep = vi.fn(async (ms: number) => { time += ms; });
+    vi.useFakeTimers();
     const resolveRunContext = () => ({ ownerId: "owner", runId: "run" });
-    expect(await tool(env, { resolveRunContext, waitMs: 20, pollMs: 10, now: () => time, sleep }).call()).toMatchObject({ structuredContent: { status: "pending" } });
-    expect(sleep).toHaveBeenCalledTimes(2);
+    let ended = false;
+    const waiting = tool(env, { resolveRunContext }).call().finally(() => { ended = true; });
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(ended).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await waiting).toMatchObject({ structuredContent: { status: "pending" } });
     sqlite.exec("UPDATE ui_block_questions SET status='cancelled'");
     expect(await tool(env, { resolveRunContext }).call()).toMatchObject({ isError: true, structuredContent: { error: "question_cancelled" } });
     expect(await tool({} as Env, { resolveRunContext }).call()).toMatchObject({ isError: true });

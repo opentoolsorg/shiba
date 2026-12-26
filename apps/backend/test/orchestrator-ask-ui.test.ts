@@ -47,6 +47,13 @@ describe("production orchestrator ask_ui", () => {
       const later = execute(block, {});
       await vi.advanceTimersByTimeAsync(25_001);
       expect(await later).toMatchObject({ status: "pending" });
+      // Stop in the chat ends the wait at once, and the question stays open.
+      const chat = new AbortController();
+      const stopped = expect(execute(block, { abortSignal: chat.signal })).rejects.toMatchObject({ code: "cancelled" });
+      await vi.advanceTimersByTimeAsync(1_000);
+      chat.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      await stopped;
       expect(await getUiBlock(env, ownerId, uiBlockRunId(session.agentName, "later-task"), block.id)).toMatchObject({ status: "pending" });
       Object.assign(instance, { messages: [{ role: "user", id: "third-task", parts: [] }] });
       const third = execute(block, {});

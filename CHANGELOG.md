@@ -204,6 +204,8 @@ How to use this file:
 ### Fixed
 - Sign-in and token requests to ChatGPT, Cursor, xAI, Google, Discord and Teams now have a time limit of 10 or 30 seconds. The read of a repository's `AGENTS.md` and small model checks have one too. Before, a service that did not answer could hold the request open.
 - If the connection to the Chrome queue fails, Shiba now cancels the waiting Chrome action. Before, Chrome could still do it up to two minutes later.
+- **Stop** in a chat now also ends the wait for your answer to a question. Before, Shiba kept waiting for up to 25 seconds. The question stays open, so you can still answer it.
+- A Google (Antigravity) connection keeps its new token when only the project lookup fails. A sign-in checks for the project after an uncertain response without repeating project creation.
 - **Stop** in a chat now also stops a waiting action in your own Chrome. Before, Chrome could still do a waiting click after you pressed **Stop**. If Chrome waits at its "Approve this exact host" tab, **Stop** closes that tab. This part needs version 0.1.1 of the Chrome extension and an open Shiba tab. An action that Chrome already started can still finish.
 - Requests to some outside services now have a time limit: 15 seconds for web search, 10 for a customer webhook, 20 for Stripe, and 30 for each GitHub request of a review or a merge. **Stop** in a chat now stops a web search too. If GitHub does not confirm a merge, Shiba shows "Outcome unknown", because the merge may have worked.
 - A webhook that fails now gets one next try with a growing delay. Before, each failure could start several more sends of the same event at once.

@@ -2,6 +2,8 @@
  * Google Antigravity (Cloud Code Assist) OAuth — ported from opencodex
  * src/oauth/google-antigravity.ts (PKCE + offline refresh + project discovery).
  */
+import { Effect } from "effect";
+import { runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import { generatePkce, randomBase64Url } from "./pkce.js";
 import type { UserOAuthRecord } from "./types.js";
 import type { AntigravityOAuthClient } from "./antigravity-client.js";
@@ -94,9 +96,9 @@ function extractProjectId(data: Record<string, unknown> | undefined): string | u
   return undefined;
 }
 
-async function loadCodeAssistProject(accessToken: string): Promise<string | undefined> {
+async function loadCodeAssistProject(accessToken: string, signal = AbortSignal.timeout(10_000)): Promise<string | undefined> {
   const response = await fetch(`${PROD_API}/${API_VERSION}:loadCodeAssist`, {
-    signal: AbortSignal.timeout(10_000),
+    signal,
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -111,42 +113,59 @@ async function loadCodeAssistProject(accessToken: string): Promise<string | unde
   return extractProjectId(data);
 }
 
-async function onboardProject(accessToken: string): Promise<string | undefined> {
+/** Retry explicit in-progress responses, but if a mutation's outcome is unknown, only look up the project. */
+const onboardProject = Effect.fn("Antigravity.onboardProject")(function* (accessToken: string) {
+  let lookupOnly = false;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const response = await fetch(`${DAILY_API}/${API_VERSION}:onboardUser`, {
-      signal: AbortSignal.timeout(10_000),
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "*/*",
-        "Content-Type": "application/json",
-        "User-Agent": "antigravity/ide/2.5.5 (shiba; oauth)",
-      },
-      body: JSON.stringify({
-        tier_id: "free-tier",
-        metadata: { ide_type: "ANTIGRAVITY", ide_name: "antigravity", ide_version: "2.5.5" },
-      }),
-    });
-    if (!response.ok) {
-      if (response.status === 429 || response.status >= 500) {
-        await new Promise((r) => setTimeout(r, 2_000));
-        continue;
-      }
-      return undefined;
+    if (attempt > 0) yield* Effect.sleep("2 seconds");
+    if (lookupOnly) {
+      const projectId = yield* tryRunPromise((signal) => loadCodeAssistProject(accessToken, signal)).pipe(
+        Effect.timeout("10 seconds"),
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (projectId) return projectId;
+      continue;
     }
-    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (data.done === true) {
-      return extractProjectId(data.response as Record<string, unknown> | undefined);
-    }
-    await new Promise((r) => setTimeout(r, 2_000));
+    const answer = yield* tryRunPromise((signal) => askForProject(accessToken, signal)).pipe(
+      Effect.timeout("10 seconds"),
+      // A lost acknowledgement may mean the project was already created. Do not repeat the POST.
+      Effect.orElseSucceed(() => "unknown" as const),
+    );
+    if (answer === "unknown") lookupOnly = true;
+    else if (answer !== "again") return answer.projectId;
   }
   return undefined;
+});
+
+async function askForProject(accessToken: string, signal: AbortSignal): Promise<"again" | "unknown" | { projectId: string | undefined }> {
+  const response = await fetch(`${DAILY_API}/${API_VERSION}:onboardUser`, {
+    signal,
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "*/*",
+      "Content-Type": "application/json",
+      "User-Agent": "antigravity/ide/2.5.5 (shiba; oauth)",
+    },
+    body: JSON.stringify({
+      tier_id: "free-tier",
+      metadata: { ide_type: "ANTIGRAVITY", ide_name: "antigravity", ide_version: "2.5.5" },
+    }),
+  });
+  if (response.status === 429) return "again";
+  if (response.status === 408 || response.status >= 500) return "unknown";
+  if (!response.ok) return { projectId: undefined };
+  const data = (await response.json()) as Record<string, unknown> | null;
+  if (data?.done === false) return "again";
+  if (data?.done !== true) return "unknown";
+  const projectId = extractProjectId(data.response as Record<string, unknown> | undefined);
+  return projectId ? { projectId } : "unknown";
 }
 
 async function discoverProjectId(accessToken: string): Promise<string | undefined> {
   const loaded = await loadCodeAssistProject(accessToken);
   if (loaded) return loaded;
-  return onboardProject(accessToken);
+  return runWorkerEffect(onboardProject(accessToken));
 }
 
 function recordFromPayload(payload: GoogleTokenPayload, refreshFallback = ""): UserOAuthRecord {
@@ -200,7 +219,8 @@ export async function refreshAntigravityToken(
     refresh_token: refreshToken,
   });
   const record = recordFromPayload(payload, refreshToken);
-  const projectId = await discoverProjectId(record.accessToken);
+  // The caller keeps the project it already has, so a failed lookup must not lose the new token.
+  const projectId = await discoverProjectId(record.accessToken).catch(() => undefined);
   return projectId ? { ...record, projectId } : record;
 }
 

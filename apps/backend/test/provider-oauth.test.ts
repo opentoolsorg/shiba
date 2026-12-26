@@ -9,7 +9,7 @@ import {
   refreshAntigravityToken,
 } from "../src/provider-oauth/antigravity.js";
 import { resolveAntigravityOAuthClient } from "../src/provider-oauth/antigravity-client.js";
-import { beginCursorOAuth, pollCursorOnce, pollCursorOAuth, refreshCursorToken } from "../src/provider-oauth/cursor.js";
+import { beginCursorOAuth, pollCursorOnce, refreshCursorToken } from "../src/provider-oauth/cursor.js";
 import {
   beginXaiOAuth,
   exchangeXaiCode,
@@ -31,7 +31,7 @@ import { grokHarness } from "../src/harness/grok.js";
 import { assertHarnessAuthorized } from "../src/auth/index.js";
 import type { Env } from "../src/env.js";
 import { encryptAuthJson } from "../src/subscription-credentials.js";
-import { saveUserOAuthRecord } from "../src/user-provider-oauth-store.js";
+import { loadUserOAuthRecord, saveUserOAuthRecord } from "../src/user-provider-oauth-store.js";
 
 const KEY = "ab".repeat(32);
 const MOCK_ANTIGRAVITY_CLIENT = resolveAntigravityOAuthClient({
@@ -208,6 +208,78 @@ describe("provider-oauth modules", () => {
     expect(response.status).toBe(200);
   });
 
+  it("antigravity: retries explicit in-progress answers without retrying an unknown outcome", async () => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      let lookups = 0;
+      const answers = [() => new Response("busy", { status: 429 }), () => Response.json({ done: false }),
+        () => { throw new TypeError("connection lost"); }];
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/token")) return Response.json({ access_token: "agy", refresh_token: "agy-refresh", expires_in: 3600 });
+        if (url.includes("loadCodeAssist")) return Response.json(++lookups === 3 ? { projectId: "cca-new" } : {});
+        return answers[asked++]!();
+      }) as typeof fetch;
+      const login = exchangeAntigravityCode(MOCK_ANTIGRAVITY_CLIENT, "code", "verifier");
+      await vi.advanceTimersByTimeAsync(7_999);
+      expect(asked).toBe(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await login).projectId).toBe("cca-new");
+      expect(asked).toBe(3);
+      expect(lookups).toBe(3);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(["lost", "timeout", "server-error", "malformed"] as const)("antigravity: recovers a committed project after %s without a duplicate onboard request", async (failure) => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/token")) return Response.json({ access_token: "agy", refresh_token: "agy-refresh", expires_in: 3600 });
+        if (url.includes("loadCodeAssist")) return Response.json(asked ? { projectId: "committed-project" } : {});
+        asked += 1;
+        if (failure === "lost") throw new TypeError("connection lost");
+        if (failure === "timeout") return new Promise<Response>(() => undefined);
+        if (failure === "server-error") return new Response("busy", { status: 503 });
+        return new Response("truncated", { status: 200 });
+      }) as typeof fetch;
+      const login = exchangeAntigravityCode(MOCK_ANTIGRAVITY_CLIENT, "code", "verifier");
+      await vi.advanceTimersByTimeAsync(failure === "timeout" ? 12_000 : 2_000);
+      expect((await login).projectId).toBe("committed-project");
+      expect(asked).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("antigravity: refreshing through the durable object saves a new token and keeps the known project on lookup failure", async () => {
+    const storage = new Map<string, unknown>();
+    const deployment = { MODEL_CREDENTIAL_KEY: KEY, AGENT_AUDIT: new FakeD1(), GOOGLE_ANTIGRAVITY_CLIENT_SECRET: "test-secret" } as unknown as Env;
+    const instance = Object.assign(Object.create(UserProviderOAuth.prototype) as UserProviderOAuth, {
+      ctx: { id: { name: "alice" }, storage: {
+        get: async (key: string) => storage.get(key),
+        put: async (key: string, value: unknown) => { storage.set(key, value); },
+        delete: async (key: string) => storage.delete(key),
+      } }, env: deployment,
+    });
+    await saveUserOAuthRecord(deployment, "alice", "antigravity", {
+      accessToken: "old-access", refreshToken: "old-refresh", expiresAt: Date.now() - 1, savedAt: Date.now(), projectId: "known-project",
+    });
+    let asked = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/token")) return Response.json({ access_token: "new-access", refresh_token: "new-refresh", expires_in: 3600 });
+      if (url.includes("loadCodeAssist")) throw new TypeError("connection lost");
+      asked += 1;
+      return Response.json({ done: true, response: { projectId: "unexpected-project" } });
+    }) as typeof fetch;
+    const refreshed = await instance.fetch(new Request("https://oauth/access?provider=antigravity"));
+    expect(refreshed.status).toBe(200);
+    expect(await refreshed.json()).toMatchObject({ accessToken: "new-access", projectId: "known-project" });
+    expect(await loadUserOAuthRecord(deployment, "alice", "antigravity")).toMatchObject({ accessToken: "new-access", refreshToken: "new-refresh", projectId: "known-project" });
+    expect(asked).toBe(0);
+  });
+
   it("antigravity egress without user OAuth preserves in-container profile bearer on Cloud Code hosts", async () => {
     let seenAuth: string | null = null;
     globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -312,9 +384,9 @@ describe("provider-oauth modules", () => {
       return new Response("", { status: 404 });
     }) as typeof fetch;
 
-    const record = await pollCursorOAuth(begin.uuid, begin.verifier, { baseDelayMs: 1, maxAttempts: 2 });
-    expect(record.accessToken).toBe("cur-access");
-    const refreshed = await refreshCursorToken(record.refreshToken);
+    const poll = await pollCursorOnce(begin.uuid, begin.verifier);
+    expect(poll).toMatchObject({ status: "connected", record: { accessToken: "cur-access" } });
+    const refreshed = await refreshCursorToken("cur-refresh");
     expect(refreshed.accessToken).toBe("cur-access-2");
 
     const egressEnv = oauthEnv(async (input) => {

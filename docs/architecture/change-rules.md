@@ -138,6 +138,8 @@ The Effect seams are:
 | `ai/ai-sdk-language-model.ts` | the Effect `LanguageModel` over the AI SDK, used by `side-question.ts` |
 | `tools/video-gen.ts` | the wait for a paid video job, which a chat stop interrupts |
 | `tools/chrome-browser.ts` | the wait for an action in the person's Chrome, which a chat stop cancels |
+| `tools/ask-ui.ts` | the wait for the answer to a question, which a chat stop ends. The question stays open |
+| `provider-oauth/antigravity.ts` | the wait for a new Google project at sign-in |
 
 Two further seams use Effect Schema validation; see Schema libraries below.
 
@@ -151,8 +153,7 @@ Never use a global `ManagedRuntime` that retains Worker request bindings, and
 do not introduce `Layer`/`Context.Service` into a module with no injection need.
 
 Suggested future seams: connector/MCP calls, computer-use and browser
-sessions, notification fan-out, and the hand-written retry loops in
-`provider-oauth/`. `@effect/platform-*`
+sessions, and notification fan-out. `@effect/platform-*`
 was removed as unused; do not reintroduce it without a real `Platform` consumer.
 
 ### Schema libraries
