@@ -81,7 +81,9 @@ Bootstrap changes your Cloudflare account and can cost money.
 6. With Cloudflare Access on a new installation, the script uses a locked deploy without a question. If a Worker already exists, type its exact hostname when the script asks to start a locked deploy, or press Enter for a normal deploy.
 7. Open `https://<your-host>/app/` and sign in. Then do the [checks after deploy](#check-the-installation).
 
-Optional features keep their defaults: automations, memory and ChatGPT plan sign-in are on, and monitoring is off. To change one, edit `.env` and run the script again, or run `pnpm run bootstrap --advanced`. That asks every question, including the account, the hostname, each feature, and the agent mailbox. Use a mailbox address on a domain that you own. The default, `dev@tryshiba.dev`, belongs to the public Shiba installation.
+Use a separate checkout and .env for another Cloudflare account. Bootstrap refuses to move a saved installation or its keys to another account, and stops if the Worker or its existing secrets cannot be verified. An exported setting takes precedence over the saved answer.
+
+Optional features keep their defaults: automations, memory and ChatGPT plan sign-in are on, and monitoring is off. To change one, edit `.env` and run the script again, or run `pnpm run bootstrap --advanced`. That asks every question not already set by the environment, including the account, the hostname, each feature, and the agent mailbox. Use a mailbox address on a domain that you own. The default, `dev@tryshiba.dev`, belongs to the public Shiba installation.
 
 The script never asks for a secret value. It creates the signing keys that Shiba needs and saves them in `.env`. To add a token, edit `.env` and run the script again. Keep a safe copy of `.env`, and never commit it.
 
