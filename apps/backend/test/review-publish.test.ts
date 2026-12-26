@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ReviewRound } from "@shiba/shared";
 import { postReview, ReviewPublicationUnknownError } from "../src/review/publish.js";
+import { heldTimeLimit, stalledAnswer } from "./fixtures/stalled-service.js";
 
 const round: ReviewRound = {
   roundId: "run-1:abc",
@@ -133,6 +134,27 @@ describe("postReview", () => {
     expect(error).not.toBeInstanceOf(ReviewPublicationUnknownError);
     expect((error as Error).message).toContain("GitHub list reviews failed 403");
     expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["GET", "headers"], ["GET", "body"], ["POST", "headers"], ["POST", "body"],
+  ] as const)("ends a stalled %s before the %s arrive without a second request", async (method, part) => {
+    const limit = heldTimeLimit();
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? "GET") !== method) return Response.json([]);
+      queueMicrotask(limit.end);
+      return stalledAnswer(init, part);
+    });
+    try {
+      const error = await postReview(round, "installation-token", { fetchImpl, credentialMode: "app" }).catch((caught: unknown) => caught);
+      // A stalled read posted nothing. A stalled write may have posted the review.
+      expect(error instanceof ReviewPublicationUnknownError).toBe(method === "POST");
+      expect((error as Error).message).toMatch(method === "POST" ? /timeout/ : /The review was not posted/);
+      expect(fetchImpl).toHaveBeenCalledTimes(method === "POST" ? 2 : 1);
+      expect(limit.timeout).toHaveBeenCalledWith(30_000);
+    } finally {
+      limit.timeout.mockRestore();
+    }
   });
 
   it("refuses a retained unknown outcome before making any request", async () => {

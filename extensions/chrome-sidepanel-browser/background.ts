@@ -1,4 +1,4 @@
-import { type BrowserCommand, GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, normalizeDashboardOrigin, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
+import { type BrowserCommand, COMMAND_ID, GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, normalizeDashboardOrigin, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
 type State = {
   dashboardOrigin: string | null;
@@ -31,6 +31,7 @@ type ExternalMessage = {
   type?: unknown;
   backendStopped?: unknown;
   reconnectNonce?: unknown;
+  commandId?: unknown;
   command?: { input?: { action?: unknown } };
 };
 type InternalMessage =
@@ -47,6 +48,9 @@ const GROUP_ID = "groupId";
 const panelPorts = new Set<chrome.runtime.Port>();
 let workspaceRevision = 0;
 const approvalRevisions = new Map<number, number>();
+const COMMAND_CANCELLED = "The person stopped this Chrome browser action.";
+const MAX_CANCELLED_COMMANDS = 100;
+const cancelledCommands = new Set<string>();
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "shiba.panel" || port.sender.id !== chrome.runtime.id) return;
@@ -177,11 +181,16 @@ function hostApproved(url: URL) {
   }
   return false;
 }
+function cancelCommand(id: string) {
+  cancelledCommands.add(id);
+  const [oldest] = cancelledCommands;
+  if (cancelledCommands.size > MAX_CANCELLED_COMMANDS && oldest) cancelledCommands.delete(oldest);
+}
 function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitApproval(url: URL, expiresAt: number, revision: number): Promise<{ approval?: "stopped" | "denied" | "required" }> {
+async function waitApproval(url: URL, { id, expiresAt }: BrowserCommand, revision: number): Promise<{ approval?: "stopped" | "cancelled" | "denied" | "required" }> {
   const host = exactHost(url);
   if (hostApproved(url)) return {};
   const key = approvalKey(state.dashboardOrigin, host);
@@ -193,6 +202,7 @@ async function waitApproval(url: URL, expiresAt: number, revision: number): Prom
     while (Date.now() < deadline) {
       if (revision !== workspaceRevision) return { approval: "denied" };
       if (state.stoppedAt) return { approval: "stopped" };
+      if (cancelledCommands.has(id)) return { approval: "cancelled" };
       if (hostApproved(url)) return {};
       if ((state.hostDenials[key] ?? 0) >= askedAt) {
         delete state.hostDenials[key];
@@ -285,8 +295,10 @@ async function execute(command: BrowserCommand): Promise<ActionResult> {
     if (input.action === "open" && !url) return { ok: false, action: input.action, error: "Unsupported page URL." };
     if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
     if (state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
+    if (cancelledCommands.has(command.id)) return { ok: false, action: input.action, error: COMMAND_CANCELLED };
     if (url) {
-      const approval = await waitApproval(url, command.expiresAt, revision);
+      const approval = await waitApproval(url, command, revision);
+      if (cancelledCommands.has(command.id)) return { ok: false, action: input.action, error: COMMAND_CANCELLED };
       if (approval.approval === "stopped" || state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
       if (approval.approval === "denied") return { ok: false, action: input.action, approval: "denied", error: `Exact host approval was denied for ${exactHost(url)}.` };
       if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(url)}.` };
@@ -309,7 +321,8 @@ async function execute(command: BrowserCommand): Promise<ActionResult> {
     if (!current) return { ok: false, action: input.action, error: "The active owned tab is not on a supported HTTP or HTTPS page." };
     if (revision !== workspaceRevision) return { ok: false, action: input.action, error: "The workspace address changed before Chrome could act." };
     if (!hostApproved(current)) {
-      const approval = await waitApproval(current, command.expiresAt, revision);
+      const approval = await waitApproval(current, command, revision);
+      if (cancelledCommands.has(command.id)) return { ok: false, action: input.action, error: COMMAND_CANCELLED };
       if (approval.approval === "stopped" || state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
       if (approval.approval === "denied") return { ok: false, action: input.action, approval: "denied", error: `Exact host approval was denied for ${exactHost(current)}.` };
       if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(current)}.` };
@@ -321,6 +334,7 @@ async function execute(command: BrowserCommand): Promise<ActionResult> {
     if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
     if (state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
     if (revision !== workspaceRevision) return { ok: false, action: input.action, error: "The workspace address changed before Chrome could act." };
+    if (cancelledCommands.has(command.id)) return { ok: false, action: input.action, error: COMMAND_CANCELLED };
     return await executeInTab((target as chrome.tabs.IdentifiedTab).id, input, beforeAct.host);
   } catch (error) {
     return { ok: false, action: input.action, error: error instanceof Error ? error.message : "Chrome browser action failed." };
@@ -368,6 +382,15 @@ chrome.runtime.onMessageExternal.addListener(((message: ExternalMessage | null, 
       }
       const result = normalizeResult(await execute(command), command.input.action);
       sendResponse({ ok: true, accepted: true, commandId: command.id, result });
+      return;
+    }
+    if (message.type === "shiba.cancel") {
+      if (typeof message.commandId !== "string" || !COMMAND_ID.test(message.commandId)) {
+        sendResponse({ ok: false, error: "Malformed cancel." });
+        return;
+      }
+      cancelCommand(message.commandId);
+      sendResponse({ ok: true });
       return;
     }
     sendResponse({ ok: false, error: "Unknown extension message." });

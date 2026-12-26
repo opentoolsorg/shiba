@@ -201,7 +201,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
-- **Stop** in a chat now also stops a waiting action in your own Chrome. Before, Chrome could still do a waiting click after you pressed **Stop**. An action that Chrome already started can still finish.
+- **Stop** in a chat now also stops a waiting action in your own Chrome. Before, Chrome could still do a waiting click after you pressed **Stop**. If Chrome waits at its "Approve this exact host" tab, **Stop** closes that tab. This part needs version 0.1.1 of the Chrome extension and an open Shiba tab. An action that Chrome already started can still finish.
+- Requests to some outside services now have a time limit: 15 seconds for web search, 10 for a customer webhook, 20 for Stripe, and 30 for each GitHub request of a review or a merge. **Stop** in a chat now stops a web search too. If GitHub does not confirm a merge, Shiba shows "Outcome unknown", because the merge may have worked.
+- A webhook that fails now gets one next try with a growing delay. Before, each failure could start several more sends of the same event at once.
 - The browser of an AI employee no longer closes by itself when you look at it while its page changes.
 - Two API requests in the same second no longer get a false `429` answer. The limits for an API key and for `POST /api/trigger` stay at 120 and 10 requests a minute. Cloudflare counts them now, so they are approximate. If you deploy with your own Wrangler config, add `API_KEY_RATE_LIMIT` and `TRIGGER_RATE_LIMIT` from `apps/backend/wrangler.jsonc`. Without them, these two limits are off.
 - A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.

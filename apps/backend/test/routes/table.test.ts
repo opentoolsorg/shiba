@@ -73,6 +73,7 @@ const PATHS = [
   "/api/browser-logins",
   "/api/browser-logins/bl_fixture",
   "/api/chrome-browser/pending",
+  "/api/chrome-browser/command",
   "/api/personal-execution",
   "/api/team-model-sessions",
   "/api/needs-you",

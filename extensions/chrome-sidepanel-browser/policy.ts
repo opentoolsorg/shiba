@@ -1,6 +1,7 @@
 export const PROTOCOL_VERSION = 1;
 export const GROUP_TITLE = "Shiba agent";
 export const CLICK_IGNORE_MS = 700;
+export const COMMAND_ID = /^[a-f0-9]{32}$/;
 
 type BrowserInput = (
   | { action: "open"; url: string }
@@ -78,7 +79,7 @@ export function validCommand(value: unknown): BrowserCommand | null {
     expiresAt?: unknown;
     session?: unknown;
   };
-  if (version !== PROTOCOL_VERSION || typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id) ||
+  if (version !== PROTOCOL_VERSION || typeof id !== "string" || !COMMAND_ID.test(id) ||
       typeof createdAt !== "number" || typeof expiresAt !== "number" || expiresAt <= createdAt ||
       typeof session !== "string" || session.length < 1 || session.length > 300 ||
       typeof input !== "object" || input === null) return null;
