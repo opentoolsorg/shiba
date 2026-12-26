@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetAnswers } from "../../last-answers";
 import { ConfirmHost } from "../ui/ConfirmDialog";
 import { injectTailwindUtilities, pointerClick, removeInjectedStyles } from "../ui/pointer-test-utils";
 import { FilesView } from "./FilesView";
 
-afterEach(() => { cleanup(); removeInjectedStyles(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); forgetAnswers(); removeInjectedStyles(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const nextPoll = () => act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
 
@@ -673,6 +674,51 @@ describe("FilesView", () => {
     expect(new URL(window.location.href).searchParams.get("file")).toBeNull();
   });
 
+  it("opens the workspace file that the address names, and drops both from the address on close", async () => {
+    window.history.replaceState(null, "", "/memory/?tab=files&file=file-1&scope=workspace");
+    const record = { id: "file-1", name: "team.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: url.searchParams.get("scope") === "workspace" ? [record] : [] });
+      if (url.pathname === "/api/files/file-1/download") return new Response("# Team plan", { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    }));
+    render(<FilesView />);
+    await screen.findByRole("region", { name: "team.md viewer" });
+    expect(window.location.search).toBe("?tab=files&file=file-1&scope=workspace");
+    fireEvent.click(screen.getByRole("button", { name: /All files/ }));
+    await screen.findByRole("region", { name: "File list" });
+    expect(window.location.search).toBe("?tab=files");
+  });
+
+  it("opens an addressed older file without loading further list pages", async () => {
+    const old = { id: "old-file", name: "old.md", scope: "workspace", mime: "text/markdown", size: 12, version: 1, ingestion: { state: "done" } };
+    const firstPage = [{ ...old, id: "new-file", name: "new.md" }];
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: firstPage, hasMore: true, nextCursor: "page-two" });
+      if (url.pathname === "/api/files/old-file") return Response.json({ file: old });
+      if (url.pathname === "/api/files/old-file/download") return new Response("# Older file");
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    window.history.replaceState(null, "", "/memory/?tab=files&file=old-file&scope=workspace");
+    try {
+      render(<FilesView />);
+      await screen.findByRole("region", { name: "old.md viewer" });
+      await screen.findByText("Older file");
+      expect(api.mock.calls.some(([url]) => url === "/api/files/old-file")).toBe(true);
+      expect(api.mock.calls.some(([url]) => url.includes("cursor="))).toBe(false);
+      fireEvent.click(screen.getByRole("button", { name: /All files/ }));
+      await screen.findByRole("region", { name: "File list" });
+      expect(screen.queryByRole("button", { name: "Open old.md" })).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("edits markdown source, saves it with the current version, and returns to preview", async () => {
     const record = {
       id: "file-1",
@@ -829,6 +875,24 @@ describe("FilesView", () => {
     expect((screen.getByLabelText("File contents") as HTMLTextAreaElement).value).toBe("# Release checklist\n\nMy local edits.");
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     expect(server.content).toBe("# Release checklist\n\nShipped by someone else.");
+  });
+
+  it("keeps text that is not saved when a search result opens Files again", async () => {
+    const record = { id: "file-1", name: "notes.txt", mime: "text/plain", size: 6, version: 1, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record] });
+      if (url.pathname === "/api/files/file-1/download") return new Response("before", { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    }));
+    window.history.replaceState(null, "", "/memory/?tab=files&file=file-1");
+    const view = render(<FilesView key="first" />);
+    fireEvent.change(await screen.findByLabelText("File contents"), { target: { value: "my text" } });
+    view.rerender(<FilesView key="second" />);
+    expect((await screen.findByLabelText("File contents") as HTMLTextAreaElement).value).toBe("my text");
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    window.history.replaceState(null, "", "/");
   });
 
   it("drops an undone draft so a newer revision becomes the clean editing base", async () => {

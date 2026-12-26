@@ -22,12 +22,14 @@ import {
   type BrowserStep,
   captureBrowserRefs,
   captureTeachTarget,
-  classifyBotCheck,
+  checkForPerson,
+  inspectBrowserElement,
   rejectCookieBanner,
   selectorEffectInPage,
   settleBrowserPage,
   teachSkillMarkdown,
   verifyBrowserRefTarget,
+  within,
 } from "./browser-page.js";
 import {
   type BrowserProfileRef,
@@ -49,6 +51,10 @@ import { assertPublicBrowserUrl, browserGuardrails, browserSite } from "./browse
 const IDLE_MS = 3 * 60_000;
 /** An employee's browser waits longer when a person must come and act. Browser Rendering allows 20 minutes. */
 const PERSON_WAIT_MS = 15 * 60_000;
+/** A dialog that opens while nothing is connected blocks its page for good. */
+const PAGE_ANSWER_MS = 10_000;
+/** How long a tab can be out of Chrome's list before it counts as closed. */
+const TAB_RETURN_MS = 3_000;
 const APPROVAL_MS = 2 * 60_000;
 const SECRET_REQUEST_MS = 2 * 60_000;
 const SECRET_PURPOSE = "browser-secret";
@@ -147,6 +153,23 @@ async function browserTargetId(target: Target): Promise<string> {
   }
 }
 
+/** An open dialog blocks each later command. No person can see it here, so it gets the safe answer. */
+function answerDialogs(page: Page) {
+  page.on("dialog", (dialog) => {
+    const answer = dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss();
+    answer.catch(() => undefined);
+  });
+}
+
+/** A page that did not load, such as Chrome's error page, has no public address to show. */
+function publicPageUrl(page: Page): URL | null {
+  try {
+    return pageUrl(page);
+  } catch {
+    return null;
+  }
+}
+
 function displayUrl(page: Page, session: Session, secrets: string[] = []): string {
   const url = pageUrl(page);
   return session.signedIn || session.secretFills?.length
@@ -175,6 +198,8 @@ function validSecretRequestId(value: string): boolean {
 export class BrowserSession extends DurableObject<Env> {
   private pending: Promise<unknown> = Promise.resolve();
   private exactRefLabels = new Map<string, string>();
+  /** The connection of the command that runs now. Browser Rendering allows one at a time, so Stop uses it too. */
+  private connection?: Browser;
 
   private serial<T>(execute: () => Promise<T>): Promise<T> {
     const result = this.pending.then(execute);
@@ -182,12 +207,12 @@ export class BrowserSession extends DurableObject<Env> {
     return result;
   }
 
-  fetch(request: Request): Promise<Response> {
-    return this.serial(async () => {
-      if (request.method !== "POST" || new URL(request.url).pathname !== "/command")
-        return json({ error: "Not found." }, 404);
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== "POST" || new URL(request.url).pathname !== "/command")
+      return json({ error: "Not found." }, 404);
+    const { owner, ...command } = await request.json<BrowserCommand & { owner?: string }>();
+    const run = async () => {
       try {
-        const { owner, ...command } = await request.json<BrowserCommand & { owner?: string }>();
         return await this.execute(command as BrowserCommand, owner);
       } catch (error) {
         return json(
@@ -200,7 +225,11 @@ export class BrowserSession extends DurableObject<Env> {
           409,
         );
       }
-    });
+    };
+    // A page can hold a command for minutes, so Stop does not wait for it. It closes the browser under the command.
+    const stop = command.kind === "control" && command.control.action === "stop";
+    if (stop && (await this.ctx.storage.get("session"))) return run();
+    return this.serial(run);
   }
 
   alarm(): Promise<void> {
@@ -217,7 +246,13 @@ export class BrowserSession extends DurableObject<Env> {
   private async connectBrowser(remoteId: string): Promise<Browser> {
     if (!this.env.BROWSER) throw new BrowserCommandError("Browser Rendering is not configured.");
     const { default: puppeteer } = await import("@cloudflare/puppeteer");
-    return puppeteer.connect(this.env.BROWSER, remoteId);
+    this.connection = await puppeteer.connect(this.env.BROWSER, remoteId);
+    return this.connection;
+  }
+
+  private async disconnect(browser: Browser | undefined) {
+    this.connection = undefined;
+    await browser?.disconnect().catch(() => undefined);
   }
 
   /** A person who controls an employee's browser gets the long wait. Use never makes a wait shorter. */
@@ -228,6 +263,10 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async save(session: Session, expiresAt = session.expiresAt) {
     if (expiresAt !== session.expiresAt) await this.ctx.storage.setAlarm(expiresAt);
+    // Stop can close the browser while a command runs. That command must not bring the session back.
+    const stored = await this.ctx.storage.get<Session>("session");
+    if (stored?.remoteId !== session.remoteId)
+      throw new BrowserCommandError("The browser was stopped.");
     await this.ctx.storage.put("session", { ...session, expiresAt });
   }
 
@@ -236,7 +275,7 @@ export class BrowserSession extends DurableObject<Env> {
     await this.ctx.storage.put("closed", true);
     await this.ctx.storage.delete("session");
     try {
-      const connection = browser ?? (await this.connectBrowser(session.remoteId));
+      const connection = browser ?? this.connection ?? (await this.connectBrowser(session.remoteId));
       await connection.close().catch(() => connection.disconnect().catch(() => undefined));
     } catch {
       // Browser Rendering independently expires disconnected sessions.
@@ -305,6 +344,7 @@ export class BrowserSession extends DurableObject<Env> {
     session.snapshotRevision = revision;
     session.refs = captured.refs;
     const url = displayUrl(page, session, secrets);
+    const { botCheck, signIn } = await checkForPerson(page, captured.person);
     const snapshot: BrowserSnapshot = {
       url,
       title: captured.snapshot.title,
@@ -312,16 +352,11 @@ export class BrowserSession extends DurableObject<Env> {
       revision,
       settled,
       cookieBannerRejected: Boolean(session.cookieBannerRejected),
-      botCheck: classifyBotCheck(captured.snapshot.title, captured.snapshot.text, url),
+      botCheck,
       elements: captured.snapshot.elements,
     };
-    const signIn =
-      captured.asksForUsername ||
-      Object.values(captured.refs.targets).some(
-        (target) => target.tag === "input" && target.sensitive,
-      );
-    if (session.profile && (snapshot.botCheck.takeoverRecommended || signIn)) {
-      snapshot.needsPerson = snapshot.botCheck.takeoverRecommended ? "human check" : "sign-in";
+    if (session.profile && (botCheck.takeoverRecommended || signIn)) {
+      snapshot.needsPerson = botCheck.takeoverRecommended ? "human check" : "sign-in";
       session.expiresAt = Date.now() + PERSON_WAIT_MS;
     }
     return snapshot;
@@ -329,13 +364,8 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async persistProfileState(session: Session, page: Page) {
     if (!session.profile || !this.env.AGENT_AUDIT) return;
-    let origin: string;
-    try {
-      origin = pageUrl(page).origin;
-    } catch {
-      return;
-    }
-    if (!origin.startsWith("https:")) return;
+    const origin = publicPageUrl(page)?.origin;
+    if (!origin?.startsWith("https:")) return;
     // A person's Google or Microsoft session must not become the employee's own sign-in.
     if (session.site && browserSite(new URL(origin).hostname) !== session.site) return;
     if (typeof page.cookies !== "function") return;
@@ -438,6 +468,33 @@ export class BrowserSession extends DurableObject<Env> {
     return expectedLabel;
   }
 
+  /**
+   * Clicks, or types when there is text. The check and the action use one element,
+   * so the page cannot swap it between them. An approval never covers a password.
+   */
+  private async act(page: Page, selector: string, approved: boolean | undefined, text?: string) {
+    const element = await page.$(selector);
+    if (!element) throw new BrowserCommandError("No element on the page matches that selector.");
+    const check = async () => {
+      const found = await inspectBrowserElement(page, element, selector);
+      this.assertRefAction({ sensitive: found.credential, submitLike: found.submits }, approved);
+      return found;
+    };
+    try {
+      await check();
+      if (text === undefined) return await element.click();
+      // Some fields turn into a password field on focus. A page in the background gets that event
+      // only with the first key, so bring it to the front before the check.
+      await page.emulateFocusedPage(true);
+      await element.focus();
+      if (!(await check()).focused)
+        throw new BrowserCommandError("That element does not take text. Choose the field itself.");
+      await page.keyboard.type(text);
+    } finally {
+      await element.dispose().catch(() => undefined);
+    }
+  }
+
   private async actOnSteps(session: Session, page: Page, steps: BrowserStep[], approved?: boolean) {
     if (session.signedIn)
       throw new BrowserCommandError("Batch browser actions are disabled after saved sign-in.");
@@ -458,8 +515,7 @@ export class BrowserSession extends DurableObject<Env> {
       const target = this.resolveRef(session, step.ref, undefined);
       this.assertRefAction(target, approved);
       await this.assertFreshRef(session, page, target);
-      if (step.kind === "click") await page.click(target.selector);
-      else await page.type(target.selector, step.text);
+      await this.act(page, target.selector, approved, step.kind === "type" ? step.text : undefined);
       results.push({ kind: step.kind, ref: step.ref, ok: true });
       await settleBrowserPage(page, 1500);
     }
@@ -549,15 +605,16 @@ export class BrowserSession extends DurableObject<Env> {
     if (existing) await this.close(existing);
 
     const { default: puppeteer } = await import("@cloudflare/puppeteer");
-    const expiresAt = Date.now() + IDLE_MS;
+    const openedAt = Date.now();
+    const expiresAt = openedAt + IDLE_MS;
     const { sessionId: remoteId } = await puppeteer.acquire(this.env.BROWSER, {
       keep_alive: (command.profile ? PERSON_WAIT_MS : IDLE_MS) + 30_000,
       guardrails: browserGuardrails(target.hostname),
     });
     const session: Session = {
       remoteId,
+      openedAt,
       expiresAt,
-      openedAt: Date.now(),
       origin: target.origin,
       site: browserSite(target.hostname),
       ...(command.profile ? { profile: command.profile, ...(owner ? { owner } : {}) } : {}),
@@ -565,9 +622,10 @@ export class BrowserSession extends DurableObject<Env> {
     let browser: Browser | undefined;
     try {
       await this.ctx.storage.setAlarm(expiresAt);
-      await this.save(session);
+      await this.ctx.storage.put("session", session);
       browser = await this.connectBrowser(remoteId);
       const page = (await browser.pages())[0] ?? (await browser.newPage());
+      answerDialogs(page);
       session.targetId = await browserTargetId(page.target());
       await this.save(session);
       await this.restoreProfileState(session, page, target.origin);
@@ -584,7 +642,7 @@ export class BrowserSession extends DurableObject<Env> {
       await this.close(session, browser);
       throw error;
     } finally {
-      await browser?.disconnect().catch(() => undefined);
+      await this.disconnect(browser);
     }
   }
 
@@ -608,27 +666,38 @@ export class BrowserSession extends DurableObject<Env> {
     }
     try {
       let page: Page | undefined;
-      for (const target of session.targetId ? browser.targets() : []) {
-        if (
-          target.type() === "page" &&
-          (await browserTargetId(target).catch(() => undefined)) === session.targetId
-        ) {
-          page = (await target.page().catch(() => null)) ?? undefined;
-          break;
-        }
+      // Chrome does not list a tab while its page changes, so one look is not enough to say that it is gone.
+      const target =
+        session.targetId &&
+        (await browser
+          .waitForTarget(
+            async (tab) =>
+              tab.type() === "page" &&
+              (await browserTargetId(tab).catch(() => undefined)) === session.targetId,
+            { timeout: TAB_RETURN_MS },
+          )
+          .catch(() => undefined));
+      if (target) {
+        const found = await within(
+          target.page().catch(() => null),
+          PAGE_ANSWER_MS,
+        );
+        if (found === undefined)
+          throw new BrowserCommandError(
+            "The page does not answer. Stop the browser, then open the page again.",
+          );
+        page = found ?? undefined;
       }
       if (!page) {
         await this.close(session, browser);
         if (command.kind === "frame") return json({ state: "closed" });
         throw new BrowserCommandError("The browser tab was closed.");
       }
+      answerDialogs(page);
       if (session.signedIn) {
         const { login, scope } = session.signedIn;
         const current = await browserLoginIntent(this.env, scope, login.id);
-        let origin: string | undefined;
-        try {
-          origin = pageUrl(page).origin;
-        } catch {}
+        const origin = publicPageUrl(page)?.origin;
         if (
           current?.revision !== login.revision ||
           current.origin !== login.origin ||
@@ -642,19 +711,20 @@ export class BrowserSession extends DurableObject<Env> {
           );
         }
       }
-      try {
-        session.origin = pageUrl(page).origin;
-      } catch {}
+      session.origin = publicPageUrl(page)?.origin ?? session.origin;
       switch (command.kind) {
         case "frame": {
           const viewport = page.viewport();
           if (!viewport)
             throw new BrowserCommandError("The current browser viewport is unavailable.");
-          const image = await page.screenshot({ encoding: "base64", type: "png" });
+          // The person must still be able to stop or hand back here. A page on a private address stays unseen.
+          const shown = publicPageUrl(page);
+          const hidden = !shown && /^https?:/i.test(page.url());
+          const image = hidden ? undefined : await page.screenshot({ encoding: "base64", type: "png" });
           return json({
             ...this.state(session, command.actor),
-            url: displayUrl(page, session, await this.redactionSecrets(session)),
-            image,
+            url: shown ? displayUrl(page, session, await this.redactionSecrets(session)) : "",
+            ...(image ? { image } : {}),
             width: viewport.width,
             height: viewport.height,
           });
@@ -775,7 +845,7 @@ export class BrowserSession extends DurableObject<Env> {
           if (command.ref) await this.assertFreshRef(session, page, target);
           await this.assertSelectorAction(session, page, command);
           const selector = target.selector;
-          await page.click(selector);
+          await this.act(page, selector, command.approved);
           const settled = await settleBrowserPage(page, 1500);
           const snapshot = await this.snapshot(session, page, settled);
           await this.persistProfileState(session, page);
@@ -793,7 +863,7 @@ export class BrowserSession extends DurableObject<Env> {
           if (command.ref) await this.assertFreshRef(session, page, target);
           await this.assertSelectorAction(session, page, command);
           const selector = target.selector;
-          await page.type(selector, command.text);
+          await this.act(page, selector, command.approved, command.text);
           const settled = await settleBrowserPage(page, 1000);
           const snapshot = await this.snapshot(session, page, settled);
           await this.persistProfileState(session, page);
@@ -960,7 +1030,7 @@ export class BrowserSession extends DurableObject<Env> {
       }
       throw new BrowserCommandError("Unsupported browser command.");
     } finally {
-      await browser.disconnect().catch(() => undefined);
+      await this.disconnect(browser);
     }
   }
 

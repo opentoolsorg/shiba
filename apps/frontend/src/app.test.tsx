@@ -8,7 +8,8 @@ import { preloadAppViews } from "./app-views";
 import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./onboarding-progress-client";
-import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
+import { takeLibraryTarget } from "./components/knowledge/library-open-intent";
+import { EMPTY_ONBOARDING_DRAFT, type OnboardingDraft } from "./onboarding-draft";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import { rememberLastEmployee } from "./last-employee";
@@ -29,7 +30,7 @@ const mocks = vi.hoisted(() => ({
   workspaceEvents: undefined as undefined | import("./state/workspace-events").UseWorkspaceEventsOptions,
   tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
   onToolEvents: null as (() => void) | null,
-  router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
+  router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path), flush: () => {} } },
 }));
 vi.mock("agents/react", () => ({
   useAgent: (options?: { name?: string; onIdentityChange?: () => void; onStateUpdate?: () => void }) => {
@@ -1870,6 +1871,7 @@ describe("app Work and Threads routing", () => {
     const id = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
     const roomId = `room_${"b".repeat(24)}`;
+    const employeeId = `cag-${"f".repeat(24)}`;
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     const originalFetch = fetch;
@@ -1878,7 +1880,7 @@ describe("app Work and Threads routing", () => {
       if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
       if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
       if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
-      if (path === "/api/palette/bots") return Response.json({ bots: [{ agentId: "fixer", actorId: "agent:fixer", name: "Talia", avatar: null, pinnedSlot: 1, preview: null, previewAt: null, roomId, threadRootId: null, state: "idle", unread: null }] });
+      if (path === "/api/palette/bots") return Response.json({ bots: [{ agentId: employeeId, actorId: `agent:${employeeId}`, name: "Talia", avatar: null, pinnedSlot: 1, preview: null, previewAt: null, roomId, threadRootId: null, state: "idle", unread: null }] });
       if (path === "/api/collaboration/rooms") return Response.json({ rooms: [{ roomId, title: "Talia room", visibility: "private" }] });
       if (path === `/api/collaboration/rooms/${roomId}`) return Response.json({ room: { roomId, title: "Talia room", visibility: "private" }, currentUserId: actor, members: [], messages: [], handoffs: [] });
       return originalFetch(url, options);
@@ -1894,7 +1896,113 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull());
 
     fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true, shiftKey: true });
-    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("employee")).toBe(employeeId));
+  });
+
+  describe("search results of a team", () => {
+    const id = `ws_${"d".repeat(24)}`, actor = "owner@example.com";
+    const cag = (digit: string) => `cag-${digit.repeat(24)}`;
+    const roomA = `room_${"a".repeat(24)}`, roomB = `room_${"b".repeat(24)}`, taskId = `task_${"c".repeat(24)}`;
+    const bot = (agentId: string, name: string) => ({ agentId, actorId: `agent:${agentId}`, name, avatar: null, pinnedSlot: null, preview: null, previewAt: null, roomId: null, threadRootId: null, state: "idle", unread: null });
+    const employee = (agentId: string, name: string) => ({ id: agentId, slug: name.toLowerCase(), version: 1, config: { name, instructions: "Help." } });
+    const hit = { snippet: "Zebra", updatedAt: 1 };
+    const file = { chunkId: "chunk_1", sourceKind: "file", sourceId: "file_1", sourceName: "zebra.md", scope: "workspace", snippet: "Zebra" };
+    const roomLink = (roomId: string) => `/threads/?workspace=${id}&room=${roomId}`;
+    const address = () => window.location.pathname + window.location.search;
+    const search = async (query: string, option: RegExp) => {
+      fireEvent.keyDown(window, { key: "k", metaKey: true });
+      // The box is made again when the employees arrive.
+      await screen.findByRole("option", { name: /^Alice/ });
+      fireEvent.change(screen.getByPlaceholderText("Search employees, chats, tasks, settings…"), { target: { value: query } });
+      const row = await screen.findByRole("option", { name: option });
+      await act(async () => { fireEvent.click(row); });
+    };
+    const openAt = async (start: string) => {
+      localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      window.history.replaceState(null, "", start);
+      const originalFetch = fetch;
+      const room = (roomId: string) => ({ roomId, title: roomId === roomA ? "Alpha room" : "Zebra room", visibility: "private" });
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+        if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [{ workspaceId: id, id: taskId, roomId: "", roomTitle: "", title: "Zebra task", assigneeKind: "human", status: "todo", updatedAt: 1, version: 1 }], truncated: false });
+        if (path === "/api/custom-agents") return Response.json({ agents: [employee(cag("1"), "Alice"), employee(cag("2"), "Zebra")] });
+        if (path === "/api/palette/bots") return Response.json({ bots: [bot(cag("1"), "Alice"), bot(cag("2"), "Zebra")] });
+        if (path.startsWith("/api/search")) return Response.json({
+          chats: [{ ...hit, roomId: roomB, threadRootId: null, messageId: null, title: "Zebra room" }],
+          tasks: [{ ...hit, taskId, title: "Zebra task", status: "todo", ownerId: null }],
+          knowledge: [file, { ...file, chunkId: "chunk_2", sourceKind: "note", sourceId: "note_1", sourceName: "Zebra note" }],
+        });
+        if (path.startsWith("/api/files?")) return Response.json({ files: [
+          { id: "file_0", name: "alpha.md", scope: "workspace", mime: "text/markdown", size: 5, version: 1, ingestion: { state: "done" } },
+          { id: "file_1", name: "zebra.md", scope: "workspace", mime: "text/markdown", size: 5, version: 1, ingestion: { state: "done" } },
+        ] });
+        if (path.startsWith("/api/files/folders?")) return Response.json({ folders: [] });
+        if (path === "/api/files/file_0/download" || path === "/api/files/file_1/download") return new Response(path);
+        if (path === "/api/collaboration/rooms") return Response.json({ rooms: [room(roomA), room(roomB)] });
+        const roomId = /^\/api\/collaboration\/rooms\/(room_[a-f0-9]{24})$/.exec(path)?.[1];
+        if (roomId) return Response.json({ room: room(roomId), currentUserId: actor, members: [], messages: [], handoffs: [] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ });
+      await waitFor(() => expect(address()).toBe(start));
+    };
+
+    const fromHome: [string, string, RegExp, string][] = [
+      ["task", "zebra", /Zebra task/, `/work/?task=${taskId}`],
+      ["chat with an employee", "zebra", /^Zebra,/, `/custom-agents/?employee=${cag("2")}&workspace=${id}`],
+      ["chat", "zebra", /#Zebra room/, roomLink(roomB)],
+      ["file", "zebra", /zebra\.md/, "/memory/?tab=files&file=file_1&scope=workspace"],
+      ["note", "zebra", /Zebra note/, "/memory/?tab=notes"],
+      ["setting", "notifications", /^Notifications$/, "/settings/?section=notifications"],
+      ["page", "go to library", /^Go to Library$/, "/memory/?tab=library"],
+    ];
+    it.each(fromHome)("opens a %s result at its own address, and Back returns", async (_kind, query, option, target) => {
+      await openAt("/home/");
+      await search(query, option);
+      await waitFor(() => expect(address()).toBe(target));
+      await act(async () => {});
+      expect(address()).toBe(target);
+      act(() => window.history.back());
+      await waitFor(() => expect(address()).toBe("/home/"));
+    });
+
+    it.each<[string, string, RegExp, string]>([
+      ["a room to another room", roomLink(roomA), /#Zebra room/, roomLink(roomB)],
+      ["a room to a task", roomLink(roomA), /Zebra task/, `/work/?task=${taskId}`],
+      ["an employee to another employee", `/custom-agents/?employee=${cag("1")}&workspace=${id}`, /^Zebra,/, `/custom-agents/?employee=${cag("2")}&workspace=${id}`],
+    ])("goes from %s, and Back returns", async (_step, start, option, target) => {
+      await openAt(start);
+      await search("zebra", option);
+      await waitFor(() => expect(address()).toBe(target));
+      act(() => window.history.back());
+      await waitFor(() => expect(address()).toBe(start));
+    });
+
+    it("restores the selected file on Back and Forward within Files", async () => {
+      const start = "/memory/?tab=files&file=file_0&scope=workspace";
+      const target = "/memory/?tab=files&file=file_1&scope=workspace";
+      await openAt(start);
+      await screen.findByRole("region", { name: "alpha.md viewer" });
+      await search("zebra", /zebra\.md/);
+      await screen.findByRole("region", { name: "zebra.md viewer" });
+      expect(address()).toBe(target);
+      await act(async () => { window.history.back(); });
+      await screen.findByRole("region", { name: "alpha.md viewer" });
+      expect(address()).toBe(start);
+      await act(async () => { window.history.forward(); });
+      await screen.findByRole("region", { name: "zebra.md viewer" });
+      expect(address()).toBe(target);
+    });
+
+    it("hands the chosen note and its scope to Notes", async () => {
+      await openAt("/home/");
+      await search("zebra", /Zebra note/);
+      expect(takeLibraryTarget("notes")).toEqual({ view: "notes", id: "note_1", scope: "workspace" });
+    });
   });
 
   it("creates one task from the new-task shortcut once the thread registry answers", async () => {
@@ -2450,7 +2558,7 @@ describe("app Work and Threads routing", () => {
         await screen.findByText(/Chat with your team/);
       }
       fireEvent.keyDown(window, { key: "k", metaKey: true });
-      fireEvent.click((await screen.findByText("New task…")).closest<HTMLElement>("[role='option']")!);
+      fireEvent.click(within(await screen.findByRole("group", { name: "Actions" })).getByText("New task…").closest<HTMLElement>("[role='option']")!);
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Describe a task" })));
       expect(window.location.pathname).toBe("/work/");
       expect(window.location.search).not.toContain("organization");
@@ -3870,6 +3978,52 @@ describe("first-run setup reminders", () => {
       action: "save-draft",
       draftTask: expect.objectContaining({ employeeId: "employee_1", employeeVersion: 3, currentStep: "goal", completedSteps: ["employee"] }),
     })));
+  });
+
+  describe("with an employee whose first task is not sent yet", () => {
+    const SCOUT_CHAT = "11111111-1111-4111-8111-111111111111", OTHER_CHAT = "22222222-2222-4222-8222-222222222222";
+    const openAt = (address: string, draft: Partial<OnboardingDraft> = {}) => {
+      window.history.replaceState(null, "", address);
+      installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "goal", employeeId: "employee_1", employeeVersion: 3, completedSteps: ["employee"], skippedSteps: ["connections"], ...draft } });
+      const progressFetch = fetch;
+      const chat = (id: string, name: string, updatedAt: number, metadata = {}) => ({ id, name, agentName: `web:test-operator:${id}`, createdAt: 1, updatedAt, metadata });
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/custom-agents") return Response.json({ agents: [{ id: "employee_1", orgId: "self-hosted", slug: "scout", version: 3, config: { name: "Scout", instructions: "Research carefully.", harness: "opencode" } }] });
+        const sessions = [chat(OTHER_CHAT, "Budget questions", 9), chat(SCOUT_CHAT, "Scout", 5, { customAgentId: "employee_1" })];
+        if (path === "/api/sessions") return Response.json({ sessions, defaultSessionId: "default" });
+        const resumed = /^\/api\/sessions\/([^/]+)\/resume$/.exec(path)?.[1];
+        if (resumed) return Response.json({ session: sessions.find((session) => session.id === resumed), resumed: true });
+        return progressFetch(url, options);
+      }));
+      render(<App />);
+    };
+    const openChat = () => new URLSearchParams(window.location.search).get("session");
+    const settled = async () => {
+      await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/onboarding/progress", expect.anything()));
+      await screen.findByRole("button", { name: "Rename thread" });
+      for (let turn = 0; turn < 5; turn += 1) await act(async () => {});
+    };
+
+    it("ends the setup in the employee's chat from the bare address", async () => {
+      openAt("/");
+      await waitFor(() => expect(openChat()).toBe(SCOUT_CHAT));
+    });
+
+    it("keeps the chat that the address names", async () => {
+      openAt(`/threads/?session=${OTHER_CHAT}`);
+      await settled();
+      expect(openChat()).toBe(OTHER_CHAT);
+      expect(fetch).not.toHaveBeenCalledWith(`/api/sessions/${SCOUT_CHAT}/resume`, expect.anything());
+    });
+
+    it("still ends in the employee's chat when the person finishes the setup screen at another address", async () => {
+      openAt(`/threads/?session=${OTHER_CHAT}`, { currentStep: "employee", employeeId: null, employeeVersion: null, completedSteps: [] });
+      const setup = await screen.findByRole("region", { name: "What should your first AI employee help with?" });
+      fireEvent.click(await within(setup).findByRole("radio", { name: "Scout" }));
+      fireEvent.click(within(setup).getByRole("button", { name: "Continue with Scout" }));
+      await waitFor(() => expect(openChat()).toBe(SCOUT_CHAT));
+    });
   });
 
   it("resumes a prepared first task at Providers without writing progress", async () => {

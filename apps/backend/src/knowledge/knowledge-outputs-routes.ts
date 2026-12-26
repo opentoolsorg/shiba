@@ -39,7 +39,7 @@ const GENERATED_DOCUMENT_KINDS = {
   "image/svg+xml": "chart",
 } as const;
 type GeneratedDocumentKind = (typeof GENERATED_DOCUMENT_KINDS)[keyof typeof GENERATED_DOCUMENT_KINDS];
-const generatedDocumentKind = (mime: string) =>
+export const generatedDocumentKind = (mime: string) =>
   Object.hasOwn(GENERATED_DOCUMENT_KINDS, mime) ? GENERATED_DOCUMENT_KINDS[mime as keyof typeof GENERATED_DOCUMENT_KINDS] : undefined;
 
 const GENERATED_DOCUMENT_SQL = `f.r2_key GLOB '${GENERATED_DOCUMENT_PREFIX}*' AND f.mime IN (${Object.keys(GENERATED_DOCUMENT_KINDS).map((mime) => `'${mime}'`).join(",")})`;

@@ -11,7 +11,8 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("Computer tab", () => {
   const agent = { id: "cag-1", slug: "scout", version: 1, config: { name: "Scout", instructions: "x" } } as never;
-  const open = async (level: string | null, unreadable = false) => {
+  /** `failure.status` is what each read of the saved files answers, until a test sets it to 0. */
+  const open = async (level: string | null, failure = { status: 0 }) => {
     vi.stubGlobal("EventSource", undefined);
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     let files = [{ path: "reports/march.csv", bytes: 2_048 }, { path: "notes.md", bytes: 12 }];
@@ -20,21 +21,28 @@ describe("Computer tab", () => {
       if (url.includes("/governance/")) return Response.json({ level, grants: [] });
       if (url.includes("/files")) {
         const path = new URL(url, "https://shiba.test").searchParams.get("path");
-        if (init?.method === "DELETE") { files = path ? files.filter((file) => file.path !== path) : []; unreadable = false; }
-        if (unreadable) return Response.json({ error: "The saved files of this employee are damaged." }, { status: 409 });
+        if (init?.method === "DELETE") {
+          files = path ? files.filter((file) => file.path !== path) : [];
+          if (failure.status === 409) failure.status = 0;
+          return Response.json({ ok: true });
+        }
+        if (failure.status) return Response.json(failure.status === 409 ? { error: "The saved files of this employee are damaged." } : { ok: false, error: "not_found" }, { status: failure.status });
         return Response.json({ files, updatedAt: 1 });
       }
       if (url.endsWith("/browser")) return Response.json(init?.method === "POST" ? { state: "paused", controlling: true } : { state: "live", url: "https://a.example/", image: "iVBORw0KGgo=", width: 1000, height: 700 });
       if (url.includes("/screen")) return Response.json({ ok: true, control: "agent", screenshotBase64: "iVBORw0KGgo=" });
       return Response.json({ files: [], tools: [], grants: [] });
     }));
-    render(<><ConfirmHost /><AgentDetailsPanel agent={agent} workspaceId={level ? "ws_0123456789abcdef01234567" : undefined} onClose={vi.fn()} onEdit={vi.fn()}
-      runs={[{ runId: "run_1", status: "running", task: "t", createdAt: 1, updatedAt: 2, computer: true, sessionId: "s1" }]} /></>);
+    const view = (status: "running" | "completed") => <><ConfirmHost /><AgentDetailsPanel agent={agent} workspaceId={level ? "ws_0123456789abcdef01234567" : undefined} onClose={vi.fn()} onEdit={vi.fn()}
+      runs={[{ runId: "run_1", status, task: "t", createdAt: 1, updatedAt: 2, computer: true, sessionId: "s1" }]} /></>;
+    const { rerender } = render(view("running"));
+    finishRun = async (added) => { files = [...files, { path: added, bytes: 1 }]; rerender(view("completed")); await tick(50); };
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
     await act(async () => { await vi.dynamicImportSettled(); }); await tick(50); await tick(50);
     return calls;
   };
   const answer = async (name: "Remove" | "Keep") => { await tick(50); fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name })); await tick(500); };
+  let finishRun: (added: string) => Promise<void>;
   it("shows browser and desktop together, and takes control as the employee's helper", async () => {
     const calls = await open(null);
     expect(screen.getByRole("img", { name: "Browser viewport" })).toBeTruthy();
@@ -69,11 +77,37 @@ describe("Computer tab", () => {
     expect(screen.getByText(/No saved files yet/)).toBeTruthy();
   });
   it("can remove all files when the set cannot be read", async () => {
-    await open(null, true);
+    await open(null, { status: 409 });
     expect(screen.getByRole("alert").textContent).toContain("damaged");
     fireEvent.click(screen.getByRole("button", { name: "Remove all…" })); await answer("Remove");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/No saved files yet/)).toBeTruthy();
+  });
+  it.each([401, 404, 503])("offers another try, not a removal, when the first read answers %s", async (status) => {
+    const failure = { status };
+    await open(null, failure);
+    expect(screen.getByRole("alert").textContent).toMatch(status === 401 ? /Sign in again/ : /could not be read/);
+    expect(document.body.textContent).not.toContain("not_found");
+    expect(screen.queryByRole("button", { name: "Remove all…" })).toBeNull();
+    failure.status = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" })); await tick(50);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("link", { name: "notes.md" })).toBeTruthy();
+  });
+  it("drops a removed file from the list also when the next read fails", async () => {
+    const failure = { status: 0 };
+    await open(null, failure);
+    failure.status = 503;
+    fireEvent.click(screen.getByRole("button", { name: "Remove notes.md" })); await answer("Remove");
+    expect(screen.queryByRole("link", { name: "notes.md" })).toBeNull();
+    expect(screen.getByRole("link", { name: "reports/march.csv" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+  it("reads the saved files again when a run ends", async () => {
+    await open(null);
+    expect(screen.queryByRole("link", { name: "new.md" })).toBeNull();
+    await finishRun("new.md");
+    expect(screen.getByRole("link", { name: "new.md" })).toBeTruthy();
   });
   it("shows no saved files in a team, because team tasks run in shared rooms", async () => {
     const calls = await open("manage");

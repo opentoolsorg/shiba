@@ -47,6 +47,8 @@ export interface TeamWorkspaceViewProps {
   onChatWithEmployee?: () => void;
   /** Settings has its own pages for the name, the AI key and billing, so there this shows only the people. */
   membersOnly?: boolean;
+  /** People sign in with a Shiba account, so a new person must create one. */
+  nativeSession?: boolean;
 }
 
 export type TeamWorkspaceTab = "people" | "invitations" | "roles" | "settings";
@@ -131,6 +133,7 @@ function TeamWorkspaceSurface({
   onOpenToolPolicy,
   onChatWithEmployee,
   membersOnly = false,
+  nativeSession = false,
   isCurrent,
 }: TeamWorkspaceViewProps & { isCurrent: () => boolean }): JSX.Element {
   const memoryKey = `members:${actorId ?? ""}:${workspaceId ?? ""}`;
@@ -257,6 +260,17 @@ function TeamWorkspaceSurface({
     if (retryCount === 0) return;
     void refreshWorkspace();
   }, [retryCount]);
+
+  const [newAccountsOff, setNewAccountsOff] = useState(false);
+  useEffect(() => {
+    if (!nativeSession || !manager) return;
+    const controller = new AbortController();
+    void fetch("/api/auth/invitation-policy", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => (response.ok ? ((await response.json()) as { enabled?: boolean }) : null))
+      .then((policy) => { if (!controller.signal.aborted) setNewAccountsOff(policy?.enabled === false); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [nativeSession, manager]);
 
   const mutate = async (target: ActionTarget, operation: () => Promise<void>) => {
     if (!actorId || !active() || busyRef.current) return;
@@ -920,6 +934,20 @@ function TeamWorkspaceSurface({
                     <li>They join this workspace with the role you chose.</li>
                   </ol>
                 </div>
+                {newAccountsOff ? (
+                  <div className="mt-4 rounded-lg border border-(--border-1) bg-(--panel) p-4 text-xs text-(--muted-foreground-1)">
+                    <p className="font-medium text-(--fg)">A new person cannot create an account yet.</p>
+                    <p className="mt-1">
+                      Shiba must send an email to confirm a new account, and email is not set up. The link works
+                      only for a person who already has an account here.
+                    </p>
+                    <p className="mt-1">
+                      To invite new people, ask the person who runs this Shiba to set up email. They set{" "}
+                      <code className="font-mono wrap-anywhere">BETTER_AUTH_VERIFICATION_FROM</code> to a verified sender
+                      address, and <code className="font-mono wrap-anywhere">BETTER_AUTH_URL</code> to an HTTPS address.
+                    </p>
+                  </div>
+                ) : null}
                 <form onSubmit={invite} className="mt-4 grid items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                   <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-(--fg)">
                     Teammate email

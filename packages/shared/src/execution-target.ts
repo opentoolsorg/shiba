@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { expectedDeliverablesSchema } from "./deliverables.js";
+import { EMPLOYEE_FILES_DIR } from "./employee-files.js";
 
 const boundedId = z.string().min(1).max(128);
 
@@ -53,6 +54,10 @@ export const artifactWorkspaceExecutionTargetSchema = z.object({
   if (target.workspaceId !== undefined && target.expectedDeliverables.some((path) => !hasWorkspaceOutputPrefix(path))) {
     ctx.addIssue({ code: "custom", message: "Ephemeral workspace deliverables must be inside out/." });
   }
+  // That folder is never part of a run's result, so such a run can only fail at its end.
+  if (target.expectedDeliverables.some((path) => path.startsWith(`${EMPLOYEE_FILES_DIR}/`))) {
+    ctx.addIssue({ code: "custom", message: `Required outputs cannot be in ${EMPLOYEE_FILES_DIR}/. That folder is for the files that an employee keeps. Use another folder.` });
+  }
 });
 
 /**
@@ -71,6 +76,11 @@ export const executionTargetSchema = z.discriminatedUnion("kind", [
   artifactWorkspaceExecutionTargetSchema,
   connectedAppExecutionTargetSchema,
 ]);
+
+/** The first rule above that a target breaks, in plain words. Shape errors give nothing. */
+export function executionTargetIssue(error: z.ZodError): string | undefined {
+  return error.issues.find((issue) => issue.code === "custom")?.message;
+}
 
 export type RepositoryExecutionTarget = z.infer<typeof repositoryExecutionTargetSchema>;
 export type ArtifactWorkspaceExecutionTarget = z.infer<typeof artifactWorkspaceExecutionTargetSchema>;

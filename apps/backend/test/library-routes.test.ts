@@ -5,6 +5,9 @@ import type { Env } from "../src/env.js";
 import { handleLibrary } from "../src/library-routes.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
+import { saveEmployeeFiles } from "../src/employee-files.js";
+import { insertMediaGeneration } from "../src/tools/media-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { governanceD1Fixture } from "./fixtures/governance-d1.js";
 
@@ -42,7 +45,7 @@ afterEach(() => { for (const db of databases.splice(0)) db.close(); });
 function fixture() {
   const { database, sqlite } = customAgentD1({ bare: true });
   databases.push(sqlite);
-  for (const file of ["0050_files_notes.sql", "0051_knowledge_indexes.sql", "0109_agent_jobs.sql"])
+  for (const file of ["0050_files_notes.sql", "0051_knowledge_indexes.sql", "0062_media_generations.sql", "0109_agent_jobs.sql"])
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   const env = { AGENT_AUDIT: database } as unknown as Env;
   return { env, sqlite };
@@ -50,9 +53,9 @@ function fixture() {
 function request(user = "alice", org = "team", path = "/api/library") {
   return new Request(`https://app.test${path}`, { headers: { ...(user ? { "x-test-user": user } : {}), "x-test-org": org } });
 }
-function insertFile(sqlite: ReturnType<typeof customAgentD1>["sqlite"], row: { id: string; name: string; mime: string; createdBy?: string; scope?: string; folderId?: string | null; archivedAt?: number | null }) {
+function insertFile(sqlite: ReturnType<typeof customAgentD1>["sqlite"], row: { id: string; name: string; mime: string; createdBy?: string; scope?: string; folderId?: string | null; archivedAt?: number | null; r2Key?: string; at?: number }) {
   sqlite.prepare(`INSERT INTO files (id,workspace_id,scope,folder_id,name,mime,size,r2_key,sha256,created_by,version,created_at,updated_at,ingestion_state,archived_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,'done',?)`).run(row.id,"ws",row.scope ?? "personal",row.folderId ?? null,row.name,row.mime,12,`files/${row.id}`,"a".repeat(64),row.createdBy ?? "alice",Date.now(),Date.now(),row.archivedAt ?? null);
+    VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,'done',?)`).run(row.id,"ws",row.scope ?? "personal",row.folderId ?? null,row.name,row.mime,12,row.r2Key ?? `files/${row.id}`,"a".repeat(64),row.createdBy ?? "alice",row.at ?? Date.now(),row.at ?? Date.now(),row.archivedAt ?? null);
 }
 
 function createAgentTable(sqlite: ReturnType<typeof customAgentD1>["sqlite"]) {
@@ -182,6 +185,91 @@ describe("GET /api/library", () => {
     expect(download?.status).toBe(200);
     expect(download?.headers.get("Content-Type")).toBe("image/png");
     expect(keys).toEqual([`run-attachments/alice/${hash}`]);
+  });
+});
+
+describe("generated files in the library", () => {
+  const read = async (env: Env, user = "alice", org = "team") => await (await handleLibrary(request(user, org), env))!.json() as LibraryResponse;
+
+  it("marks what a tool made, with the prompt, and not an upload with a similar name", async () => {
+    const { env, sqlite } = fixture();
+    insertFile(sqlite, { id: "img", name: "Generated image.png", mime: "image/png", r2Key: "files/ws/1.png" });
+    await insertMediaGeneration(env, "img", "ws", "alice", { kind: "image", mode: "text-to-image", model: "m", prompt: "A town\nat sunrise", aspectRatio: "1:1", sourceIds: [] });
+    insertFile(sqlite, { id: "xlsx", name: "Plan.xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", r2Key: "generated-documents/ws/2.xlsx" });
+    insertFile(sqlite, { id: "rec", name: "Cloud computer recording.mp4", mime: "video/mp4", r2Key: "files/ws/computer-3.mp4" });
+    insertFile(sqlite, { id: "up", name: "computer-notes.txt", mime: "text/plain", r2Key: "files/ws/personal/s1/computer-notes.txt" });
+    insertFile(sqlite, { id: "bob", name: "Bob.md", mime: "text/markdown", createdBy: "bob", r2Key: "generated-documents/ws/4.md" });
+    const { items } = await read(env);
+    const shown = Object.fromEntries(items.map((item) => [item.id.replace("knowledge-file:", ""), [item.generated, item.description, item.prompt]]));
+    expect(shown).toEqual({
+      img: [true, "Image", "A town at sunrise"], xlsx: [true, "Spreadsheet", undefined],
+      rec: [true, "Video", undefined], up: [undefined, "File", undefined],
+    });
+  });
+
+  it("keeps an old generated file when newer uploads fill the limit", async () => {
+    const { env, sqlite } = fixture();
+    insertFile(sqlite, { id: "old", name: "Report.md", mime: "text/markdown", r2Key: "generated-documents/ws/old.md", at: 1 });
+    for (let index = 0; index <= 500; index++) insertFile(sqlite, { id: `up${index}`, name: `${index}.txt`, mime: "text/plain", at: 1000 + index });
+    const body = await read(env);
+    expect(body.items).toHaveLength(501);
+    expect(body.items.at(-1)).toMatchObject({ title: "Report.md", generated: true });
+    expect(body.truncated).toBe(true);
+  });
+
+  it("lists the files and the page preview of a run, and leaves its attachments as they are", async () => {
+    const { env } = fixture();
+    env.WorkOrchestrator = {} as never;
+    internal.fetch.mockImplementation(async (name: string, req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
+      if (path === "/internal/operational-state" && name === "alice") return Response.json({ runs: [{ ...artifactRun(), screenshotUrl: "https://app.test/api/screenshots/sandbox-1" }] });
+      return Response.json({}, { status: 404 });
+    });
+    const { items } = await read(env, "alice", "personal");
+    expect(items.map((item) => [item.source.kind, item.generated, item.previewPath])).toEqual(expect.arrayContaining([
+      ["run-attachment", undefined, "/api/library/run-attachments/run-artifact/0?session=default"],
+      ["run-deliverable", true, "/api/runs/run-artifact/deliverables/0?session=default"],
+      ["run-preview", true, "/api/screenshots/sandbox-1"],
+    ]));
+  });
+});
+
+describe("saved employee files in the library", () => {
+  async function savedFixture() {
+    const { database, sqlite } = customAgentD1();
+    databases.push(sqlite);
+    const objects = new Map<string, Uint8Array<ArrayBuffer>>();
+    const env = { AGENT_AUDIT: database, ARTIFACTS: {
+      put: async (key: string, bytes: Uint8Array<ArrayBuffer>) => { objects.set(key, bytes.slice()); return { key }; },
+      get: async (key: string) => { const bytes = objects.get(key); return bytes ? { arrayBuffer: async () => bytes.slice().buffer } : null; },
+      delete: async (key: string) => { objects.delete(key); },
+    } } as unknown as Env;
+    const nova = await createCustomAgent(env, "self-hosted", "nova", { name: "Nova", instructions: "Help." });
+    await saveEmployeeFiles(env, { orgId: "self-hosted", employeeId: nova.id, ownerId: "alice" }, { files: [{ path: "plans/may 1.md", content: "plan", encoding: "utf8" }], removed: [] }, "run-1");
+    const saved = async (user: string, org: string, headers: Record<string, string> = {}) => {
+      const body = await (await handleLibrary(new Request("https://app.test/api/library", { headers: { "x-test-user": user, "x-test-org": org, ...headers } }), env))!.json() as LibraryResponse;
+      return { items: body.items.filter((item) => item.source.kind === "saved-file"), incomplete: body.incompleteSources ?? [] };
+    };
+    return { objects, saved, nova };
+  }
+
+  it("shows them to the person who owns them, and to nobody else", async () => {
+    const { saved, nova } = await savedFixture();
+    expect((await saved("alice", "personal")).items).toMatchObject([{
+      title: "may 1.md", type: "documents", bytes: 4, generated: true, description: "plans/may 1.md",
+      downloadPath: `/api/custom-agents/${nova.id}/files?path=plans%2Fmay%201.md`,
+      source: { label: "Saved by Nova", agentId: nova.id, agentName: "Nova" },
+    }]);
+    expect((await saved("bob", "personal")).items).toEqual([]);
+    expect((await saved("alice", "team")).items).toEqual([]);
+    expect((await saved("alice", "personal", { authorization: "Bearer key" })).items).toEqual([]);
+  });
+
+  it("says that the source is incomplete when the files cannot be read", async () => {
+    const { saved, objects } = await savedFixture();
+    objects.clear();
+    expect(await saved("alice", "personal")).toMatchObject({ items: [], incomplete: expect.arrayContaining(["saved files"]) });
   });
 });
 

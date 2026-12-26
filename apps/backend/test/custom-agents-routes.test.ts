@@ -3,6 +3,9 @@ import type { Env } from "../src/env.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { handleOrgSandboxSettings } from "../src/org-sandbox-routes.js";
 import { createCustomAgent, getCustomAgentById } from "../src/custom-agents-store.js";
+import { resolveEmployeeRunToolContext } from "../src/employee-run-tools.js";
+import { handleEmployeeTools } from "../src/employee-tool-routes.js";
+import { listEmployeeToolGrantRecords } from "../src/employee-tool-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const authState = vi.hoisted(() => ({
@@ -164,18 +167,70 @@ describe("custom agent archive and version HTTP contracts", () => {
     expect((await getCustomAgentById(bindings, "self-hosted", created.id))?.version).toBe(1);
   });
 
-  it("rejects unsupported tool scopes without erasing legacy stored scopes", async () => {
+  it("refuses tool scopes in a new employee, and changed ones in an edit", async () => {
     authState.dashboard = true;
     const bindings = env();
     const legacy = { ...config, toolScopes: ["browser:read"] };
     const created = await createCustomAgent(bindings, "self-hosted", "scout", legacy);
-    const patch = await handleCustomAgents(request(`/${created.id}`, "PATCH", { config: legacy, expectedVersion: 1 }), bindings);
+    const patch = await handleCustomAgents(request(`/${created.id}`, "PATCH", { config: { ...legacy, toolScopes: ["browser:read", "browser:write"] }, expectedVersion: 1 }), bindings);
     expect(patch?.status).toBe(400);
     expect(await patch?.json()).toMatchObject({ error: "unsupported_tool_scopes" });
-    expect((await getCustomAgentById(bindings, "self-hosted", created.id))?.config.toolScopes).toEqual(["browser:read"]);
+    expect(await getCustomAgentById(bindings, "self-hosted", created.id)).toMatchObject({ version: 1, config: legacy });
     const create = await handleCustomAgents(request("", "POST", { slug: "other", config: legacy }), bindings);
     expect(create?.status).toBe(400);
     expect(await create?.json()).toMatchObject({ error: "unsupported_tool_scopes" });
+  });
+
+  describe("an employee with tools", () => {
+    const tool = "mcp:shiba:run_status";
+    const setTools = (bindings: Env, id: string, expectedVersion: number, actorId: string, resourcesByCapability: Record<string, string[]>) =>
+      handleEmployeeTools(new Request(`https://x/api/employee-tools/${id}/policy`, {
+        method: "PUT", headers: { "content-type": "application/json", origin: "https://x" },
+        body: JSON.stringify({ expectedVersion, actorId, role: "operator", resourcesByCapability }),
+      }), bindings);
+    const grants = async (bindings: Env, id: string, employeeVersion: number) =>
+      (await listEmployeeToolGrantRecords(bindings, { orgId: "self-hosted", employeeId: id, employeeVersion }))
+        .map(({ employeeVersion: _version, ...grant }) => grant);
+
+    it.each([
+      ["with its saved tools in the request", true],
+      ["without tools in the request", false],
+    ])("keeps exactly its tools after an edit %s", async (_name, sendTools) => {
+      authState.dashboard = true;
+      const bindings = env();
+      const { id } = await createCustomAgent(bindings, "self-hosted", "scout", config);
+      // An earlier policy for another person, which the edit must not bring back.
+      expect((await setTools(bindings, id, 1, "earlier@example.test", { [tool]: ["run-old"], "mcp:shiba:notes_list": ["workspace"] }))?.status).toBe(200);
+      expect((await setTools(bindings, id, 2, "owner@example.test", { [tool]: ["run-1"] }))?.status).toBe(200);
+      const before = await grants(bindings, id, 3);
+
+      const edited = await handleCustomAgents(request(`/${id}`, "PATCH", {
+        config: { ...config, name: "Renamed", ...(sendTools ? { toolScopes: [tool] } : {}) }, expectedVersion: 3,
+      }), bindings);
+
+      expect(edited?.status).toBe(200);
+      expect(await edited?.json()).toMatchObject({ agent: { version: 4, config: { name: "Renamed", toolScopes: [tool] } } });
+      expect(before).toHaveLength(3);
+      expect(await grants(bindings, id, 4)).toEqual(before);
+      expect(await resolveEmployeeRunToolContext(bindings, id, "self-hosted", "owner@example.test")).toMatchObject({
+        employeeVersion: 4, allowed: [tool], resources: { [tool]: ["run-1"] },
+      });
+      expect(await resolveEmployeeRunToolContext(bindings, id, "self-hosted", "earlier@example.test")).toBeNull();
+
+      // An editor that opened the employee before the tools changed must reload, not read about tools.
+      const stale = { ...config, toolScopes: ["mcp:shiba:notes_list", tool] };
+      expect((await handleCustomAgents(request(`/${id}`, "PATCH", { config: stale, expectedVersion: 2 }), bindings))?.status).toBe(409);
+    });
+
+    it("loses them when the edit clears the tools", async () => {
+      authState.dashboard = true;
+      const bindings = env();
+      const { id } = await createCustomAgent(bindings, "self-hosted", "scout", config);
+      expect((await setTools(bindings, id, 1, "owner@example.test", { [tool]: ["run-1"] }))?.status).toBe(200);
+      expect((await handleCustomAgents(request(`/${id}`, "PATCH", { config: { ...config, toolScopes: [] } }), bindings))?.status).toBe(200);
+      expect(await grants(bindings, id, 3)).toEqual([]);
+      expect(await resolveEmployeeRunToolContext(bindings, id, "self-hosted", "owner@example.test")).toBeNull();
+    });
   });
 });
 

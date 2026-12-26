@@ -2,7 +2,7 @@ import type { useRouter } from "@tanstack/react-router";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { pathForView } from "../app-navigation";
 import type { WorkViewMode } from "../components/WorkView";
-import { type MainView, workViewFromUrl } from "../view-url";
+import { type MainView, viewFromUrl, workViewFromUrl } from "../view-url";
 import { updateWorkSearch, type WorkSearchState } from "../work-search";
 
 /** What Work shows: its layout, the task its inspector opens, and the address that names both. */
@@ -29,7 +29,8 @@ export function useWorkSelection({
   const [workLocationTick, setWorkLocationTick] = useState(0);
   const applyWorkSelection = useCallback(
     (state: WorkSearchState, mode: "push" | "replace") => {
-      const search = new URLSearchParams(window.location.search);
+      // The query of another page, such as its room or its employee, stays with that page.
+      const search = new URLSearchParams(mode === "push" && viewFromUrl() !== "work" ? "" : window.location.search);
       search.delete("run");
       search.delete("prompt");
       const query = updateWorkSearch(search, state).toString();
@@ -42,7 +43,11 @@ export function useWorkSelection({
       else if (
         `${window.location.pathname}${window.location.search}${window.location.hash}` !== target
       )
+      {
         router.history.push(target);
+        // The router writes the address a moment later. The view change must find it, or it writes a bare /work/ over it.
+        router.history.flush();
+      }
       setWorkViewMode(state.view);
       setWorkInspectionRequest(state);
     },

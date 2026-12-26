@@ -1,4 +1,4 @@
-/** Read-only library: files, notes, pages, finished jobs and the output of runs, each under its own access rule. */
+/** Read-only library: files, notes, pages, finished jobs, the output of runs and saved employee files, each under its own access rule. */
 import type { DelegatedRun, LibraryGroup, LibraryItem, LibraryResponse } from "@shiba/shared";
 import { libraryFileTypeFor } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
@@ -9,11 +9,14 @@ import { orchestratorNames } from "./operational-inbox-routes.js";
 import { clip } from "./operational-inbox.js";
 import { listCustomAgents } from "./custom-agents-store.js";
 import { filterEmployeesByAccess, visibleEmployees } from "./governance/employee-access.js";
+import { listSavedFiles, type SavedFilesOverview } from "./employee-files.js";
 import { JobsStore } from "./jobs/jobs-store.js";
+import { generatedDocumentKind } from "./knowledge/knowledge-outputs-routes.js";
 import { listNotes } from "./notes/notes-store.js";
 import { hostedPagesEnabled } from "./pages/hosted-pages-access.js";
 import { listHostedPages } from "./pages/hosted-pages-store.js";
 import { runAttachmentObjectKey } from "./run-attachments.js";
+import { GENERATED_DOCUMENT_PREFIX } from "./tools/document-gen.js";
 import { parseSessionAgentName, DEFAULT_SESSION_ID } from "./web-sessions.js";
 import { orchestratorNameFor } from "./platform/do-resolver.js";
 import { ORCHESTRATOR_NAME } from "./slack-routes.js";
@@ -24,12 +27,14 @@ import { isTeamScopedRecord, resolveRunStoreTarget } from "./runs-routes.js";
 import { ownedLiveArchiveSql, resolveNativeArchiveOwner } from "./run-output-archive-routes.js";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+/** Generated items and all other items each have this limit, so many new uploads cannot hide what an employee made. */
 const LIBRARY_ITEM_LIMIT = 500;
 const ARCHIVE_TYPE = "application/json";
 
-type RunRecord = Pick<DelegatedRun, "runId" | "task" | "status" | "createdAt" | "updatedAt" | "archivedAt" | "sandboxId" | "customAgentId" | "routineRun" | "attachments" | "deliverables" | "artifactBundle" | "expectedDeliverables" | "orgId"> & { teamWorkspaceId?: string };
+type RunRecord = Pick<DelegatedRun, "runId" | "task" | "status" | "createdAt" | "updatedAt" | "archivedAt" | "sandboxId" | "customAgentId" | "routineRun" | "attachments" | "deliverables" | "artifactBundle" | "expectedDeliverables" | "screenshotUrl" | "orgId"> & { teamWorkspaceId?: string };
 type LibraryRun = RunRecord & { sessionId?: string; byteLinks?: boolean };
-type FileRow = { id: string; folder_id: string | null; folder_name?: string | null; name: string; mime: string; size: number; sha256: string; created_at: number; updated_at: number; archived_at: number | null };
+type IncompleteSource = NonNullable<LibraryResponse["incompleteSources"]>[number];
+type FileRow = { id: string; r2_key: string; prompt: string | null; folder_id: string | null; folder_name?: string | null; name: string; mime: string; size: number; sha256: string; created_at: number; updated_at: number; archived_at: number | null };
 
 async function identity(request: Request, env: Env): Promise<{ error: Response } | { userId: string; org: ResolvedOrgAuth }> {
   const resolved = await resolveRequestIdentity(request, env);
@@ -132,8 +137,26 @@ function artifactItems(runs: LibraryRun[], agents: Map<string, string>, automati
         createdAt: run.updatedAt,
         updatedAt: run.updatedAt,
         description: `Produced by run: ${contextText}`,
+        generated: true,
         ...(path ? { downloadPath: path, previewPath: path } : {}),
         source: { kind: "run-deliverable", label: "Run deliverable", ...sourceBase },
+      });
+    }
+    // The picture is stored by sandbox. Its route checks the owner of the run again.
+    if (run.screenshotUrl && run.byteLinks) {
+      const path = `/api/screenshots/${encodeURIComponent(run.sandboxId)}`;
+      items.push({
+        id: `run-preview:${run.runId}`,
+        type: "images",
+        title: "Page preview.png",
+        mime: "image/png",
+        createdAt: run.updatedAt,
+        updatedAt: run.updatedAt,
+        description: `Page made by run: ${contextText}`,
+        generated: true,
+        downloadPath: path,
+        previewPath: path,
+        source: { kind: "run-preview", label: "Page preview", ...sourceBase },
       });
     }
     if (run.artifactBundle && run.artifactBundle.expiresAt > now) {
@@ -153,6 +176,61 @@ function artifactItems(runs: LibraryRun[], agents: Map<string, string>, automati
     }
   }
   return items;
+}
+
+/** Uploads, and what a tool made in a chat, on the Outputs page or on a cloud computer. */
+async function fileItems(env: Env, workspaceId: string, userId: string, generated: boolean): Promise<{ items: LibraryItem[]; truncated: boolean }> {
+  const { results } = await env.AGENT_AUDIT!.prepare(
+    `SELECT f.id,f.r2_key,f.folder_id,fo.name AS folder_name,f.name,f.mime,f.size,f.sha256,f.created_at,f.updated_at,f.archived_at,m.prompt
+     FROM files f LEFT JOIN folders fo ON fo.id=f.folder_id
+     LEFT JOIN media_generations m ON m.file_id=f.id AND m.workspace_id=f.workspace_id
+     WHERE f.workspace_id=? AND (f.scope='workspace' OR f.created_by=?)
+       AND (m.file_id IS NOT NULL OR instr(f.r2_key,?)=1 OR instr(f.r2_key,?)=1)=?
+     ORDER BY COALESCE(f.archived_at,f.updated_at) DESC LIMIT ?`,
+  ).bind(workspaceId, userId, GENERATED_DOCUMENT_PREFIX, `files/${encodeURIComponent(workspaceId)}/computer-`, generated ? 1 : 0, LIBRARY_ITEM_LIMIT + 1).all<FileRow>();
+  const items = results.slice(0, LIBRARY_ITEM_LIMIT).map((row): LibraryItem => {
+    const kind = !generated ? "file" : row.r2_key.startsWith(GENERATED_DOCUMENT_PREFIX) ? generatedDocumentKind(row.mime) ?? "document" : row.mime.startsWith("image/") ? "image" : "video";
+    const noun = `${kind[0]!.toUpperCase()}${kind.slice(1)}`;
+    const path = `/api/files/${encodeURIComponent(row.id)}/download`;
+    return {
+      id: `knowledge-file:${row.id}`,
+      type: libraryFileTypeFor(row.mime, row.name),
+      title: row.name,
+      mime: row.mime,
+      bytes: row.size,
+      sha256: row.sha256,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      ...(row.archived_at ? { deletedAt: row.archived_at } : {}),
+      folderId: row.folder_id,
+      ...(row.folder_name ? { folderName: row.folder_name } : {}),
+      description: row.folder_name ? `${noun} in ${row.folder_name}` : noun,
+      ...(generated ? { generated } : {}),
+      ...(row.prompt ? { prompt: clip(row.prompt, 300) } : {}),
+      ...(row.archived_at ? {} : { downloadPath: path, previewPath: path }),
+      source: { kind: "knowledge-file", label: "File" },
+    };
+  });
+  return { items, truncated: results.length > LIBRARY_ITEM_LIMIT };
+}
+
+/** The download route sends these as attachments only, so they have no preview. */
+function savedFileItems({ employees }: SavedFilesOverview, agents: Map<string, string>): LibraryItem[] {
+  return employees.flatMap(({ employeeId, files, updatedAt }) => {
+    const agentName = agents.get(employeeId);
+    return files.map((file): LibraryItem => ({
+      id: `saved-file:${employeeId}:${file.path}`,
+      type: libraryFileTypeFor("", file.path),
+      title: file.path.split("/").pop()!,
+      mime: "",
+      bytes: file.bytes,
+      createdAt: updatedAt ?? 0,
+      description: file.path.includes("/") ? file.path : "",
+      generated: true,
+      downloadPath: `/api/custom-agents/${encodeURIComponent(employeeId)}/files?path=${encodeURIComponent(file.path)}`,
+      source: { kind: "saved-file", label: `Saved by ${agentName ?? "an AI employee"}`, agentId: employeeId, ...(agentName ? { agentName } : {}) },
+    }));
+  });
 }
 
 function countGroups(items: LibraryItem[], key: "agentId" | "workflowId", known: Map<string, string>, fallbackName: (id: string) => string): LibraryGroup[] {
@@ -234,38 +312,18 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   if (url.pathname !== "/api/library") return json({ error: "Not found." }, 404);
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
 
-  const incompleteSources = new Set<"files" | "runs" | "archives" | "agents" | "notes" | "pages" | "results">();
+  const incompleteSources = new Set<IncompleteSource>();
   const now = Date.now();
   const items: LibraryItem[] = [];
   const deletedItems: LibraryItem[] = [];
   let truncated = false;
+  // The same rule as the page of the employee: a signed-in person, their own files, and never a team or an API key.
+  const savedFiles = teamScope || auth.org.principal || request.headers.has("authorization") ? undefined : listSavedFiles(env, auth.org.orgId, auth.userId);
 
   try {
-    const rows = await env.AGENT_AUDIT.prepare(
-      `SELECT f.id,f.folder_id,fo.name AS folder_name,f.name,f.mime,f.size,f.sha256,f.created_at,f.updated_at,f.archived_at
-       FROM files f LEFT JOIN folders fo ON fo.id=f.folder_id
-       WHERE f.workspace_id=? AND (f.scope='workspace' OR f.created_by=?)
-       ORDER BY COALESCE(f.archived_at,f.updated_at) DESC LIMIT ?`,
-    ).bind(workspaceId, auth.userId, LIBRARY_ITEM_LIMIT + 1).all<FileRow>();
-    truncated ||= rows.results.length > LIBRARY_ITEM_LIMIT;
-    for (const row of rows.results.slice(0, LIBRARY_ITEM_LIMIT)) {
-      const item: LibraryItem = {
-        id: `knowledge-file:${row.id}`,
-        type: libraryFileTypeFor(row.mime, row.name),
-        title: row.name,
-        mime: row.mime,
-        bytes: row.size,
-        sha256: row.sha256,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        ...(row.archived_at ? { deletedAt: row.archived_at } : {}),
-        folderId: row.folder_id,
-        ...(row.folder_name ? { folderName: row.folder_name } : {}),
-        description: row.folder_name ? `File in ${row.folder_name}` : "File",
-        ...(row.archived_at ? {} : { downloadPath: `/api/files/${encodeURIComponent(row.id)}/download`, previewPath: `/api/files/${encodeURIComponent(row.id)}/download` }),
-        source: { kind: "knowledge-file", label: "File" },
-      };
-      (row.archived_at ? deletedItems : items).push(item);
+    for (const files of await Promise.all([fileItems(env, workspaceId, auth.userId, true), fileItems(env, workspaceId, auth.userId, false)])) {
+      truncated ||= files.truncated;
+      for (const item of files.items) (item.deletedAt ? deletedItems : items).push(item);
     }
   } catch {
     incompleteSources.add("files");
@@ -307,6 +365,11 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
     return [];
   }) : state.runs;
   items.push(...artifactItems(readableRuns, agentNames, automations, now));
+  const saved = await savedFiles;
+  if (saved) {
+    if (saved.incomplete) incompleteSources.add("saved files");
+    items.push(...savedFileItems(saved, agentNames));
+  }
   const deletedAgentIds = new Set([...archivedAgents, ...softDeletedAgents].map((agent) => agent.id));
   for (const item of items) if (item.source.agentId && deletedAgentIds.has(item.source.agentId)) item.source.agentDeleted = true;
 
@@ -334,11 +397,9 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
 
   items.sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt));
   deletedItems.sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
-  if (items.length > LIBRARY_ITEM_LIMIT) {
-    items.length = LIBRARY_ITEM_LIMIT;
-    truncated = true;
-  }
-  const active = items.filter((item) => !item.deletedAt);
+  const room = { generated: LIBRARY_ITEM_LIMIT, other: LIBRARY_ITEM_LIMIT };
+  const active = items.filter((item) => room[item.generated ? "generated" : "other"]-- > 0);
+  truncated ||= active.length < items.length;
   const roster = active.filter((item) => !item.source.agentDeleted);
   const recentCutoff = now - 7 * 24 * 60 * 60 * 1000;
   const typeCounts = { images: 0, documents: 0, code: 0, spreadsheets: 0, "audio-video": 0, notes: 0, pages: 0, results: 0, other: 0 };
