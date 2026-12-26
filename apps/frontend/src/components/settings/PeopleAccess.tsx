@@ -1,28 +1,19 @@
+import { type PeopleAccessItem, type PeopleAccessKind, type PeopleAccessListResponse, peopleAccessListResponseSchema, peopleAccessRevokeResponseSchema } from "@shiba/shared";
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
 import { SkeletonLines } from "../surface";
 import { confirmAction } from "../ui/ConfirmDialog";
 
-interface AccessItem {
-  id: string;
-  userId: string;
-  name: string;
-  detail: string;
-  lastUsedAt: number | null;
-}
-
-type AccessKind = "devices" | "apps";
-
 const ENDPOINT = "/api/admin/people-access";
-const GROUPS: readonly { kind: AccessKind; title: string; empty: string }[] = [
+const GROUPS: readonly { kind: PeopleAccessKind; title: string; empty: string }[] = [
   { kind: "devices", title: "Paired phones", empty: "No paired phones." },
   { kind: "apps", title: "Connected apps", empty: "No connected apps." },
 ];
 
 /** The phones and connected apps of every person, so an operator can end them when a person leaves. */
 export function PeopleAccess(): JSX.Element {
-  const [items, setItems] = useState<Record<AccessKind, AccessItem[]> | null>(null);
+  const [items, setItems] = useState<PeopleAccessListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,7 +22,9 @@ export function PeopleAccess(): JSX.Element {
     try {
       const response = await fetch(ENDPOINT);
       if (!response.ok) throw new Error(`Could not load phones and connected apps (${response.status}).`);
-      setItems(await response.json() as Record<AccessKind, AccessItem[]>);
+      const parsed = peopleAccessListResponseSchema.safeParse(await response.json());
+      if (!parsed.success) throw new Error("Invalid phones and connected apps response.");
+      setItems(parsed.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -39,7 +32,7 @@ export function PeopleAccess(): JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function revoke(kind: AccessKind, item: AccessItem): Promise<void> {
+  async function revoke(kind: PeopleAccessKind, item: PeopleAccessItem): Promise<void> {
     if (!(await confirmAction({
       title: `Revoke ${item.name}?`,
       description: `${item.userId} must ${kind === "devices" ? "pair this phone" : "connect this app"} again to use it.`,
@@ -50,6 +43,8 @@ export function PeopleAccess(): JSX.Element {
       const response = await fetch(`${ENDPOINT}/${kind}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
       // 404: the person or another operator ended it first.
       if (!response.ok && response.status !== 404) throw new Error(`Could not revoke ${item.name} (${response.status}).`);
+      if (response.ok && !peopleAccessRevokeResponseSchema.safeParse(await response.json().catch(() => null)).success)
+        throw new Error("Could not confirm revocation. Reload to check whether access ended.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

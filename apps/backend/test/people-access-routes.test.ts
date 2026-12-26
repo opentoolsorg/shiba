@@ -1,9 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { peopleAccessListResponseSchema, peopleAccessRevokeResponseSchema } from "@shiba/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPairingCode, redeemPairingCode, refreshDeviceToken, verifyDeviceAccessToken } from "../src/device-auth.js";
 import type { Env } from "../src/env.js";
 import { activeMcpGrantForClient, upsertOAuthMcpGrant } from "../src/mcp-grants.js";
 import { handlePeopleAccess } from "../src/people-access-routes.js";
 import { externalMcpD1 } from "./fixtures/external-mcp-schema.js";
+
+const actor = vi.hoisted(() => ({ kind: null as "bootstrap" | "invited" | null }));
+vi.mock("@shiba/auth/better-auth", async (original) => ({
+  ...await original<typeof import("@shiba/auth/better-auth")>(),
+  resolveBetterAuthSessionAccount: async () => actor.kind
+    ? { policy: { accountId: "native-test", email: "operator@example.test", kind: actor.kind }, emailVerified: true }
+    : null,
+}));
+afterEach(() => { actor.kind = null; });
 
 const PATH = "/api/admin/people-access";
 const left = "left@example.test";
@@ -39,9 +49,28 @@ describe("operator list of phones and connected apps", () => {
     expect(await verifyDeviceAccessToken(env, phones.left.accessToken)).not.toBeNull();
   });
 
+  it("allows a verified deployment operator, not an ordinary authenticated member, on a deployed host", async () => {
+    const { env, phones, apps } = await fixture();
+    const host = "https://worker.test";
+    actor.kind = "invited";
+    expect((await call(env, "", "GET", { host })).status).toBe(403);
+    expect((await call(env, `/devices/${phones.left.device.deviceId}`, "DELETE", { host })).status).toBe(403);
+    expect((await call(env, `/apps/${apps.left.id}`, "DELETE", { host })).status).toBe(403);
+    expect(await verifyDeviceAccessToken(env, phones.left.accessToken)).not.toBeNull();
+    expect(await activeMcpGrantForClient(env, { userId: left, clientId: "shc_test" })).not.toBeNull();
+    actor.kind = "bootstrap";
+    const response = await call(env, "", "GET", { host });
+    expect(response.status).toBe(200);
+    expect(peopleAccessListResponseSchema.parse(await response.json()).devices).toHaveLength(2);
+    const revoke = await call(env, `/devices/${phones.left.device.deviceId}`, "DELETE", { host });
+    expect(revoke.status).toBe(200);
+    expect(peopleAccessRevokeResponseSchema.parse(await revoke.json())).toEqual({ revoked: true });
+    expect(await verifyDeviceAccessToken(env, phones.left.accessToken)).toBeNull();
+  });
+
   it("lists every person's phones and apps without a token or a hash", async () => {
     const { env } = await fixture();
-    const body = await (await call(env)).json() as Record<"devices" | "apps", { userId: string }[]>;
+    const body = peopleAccessListResponseSchema.parse(await (await call(env)).json());
     expect(body.devices.map((item) => item.userId)).toEqual([left, stays]);
     expect(body.apps.map((item) => item.userId)).toEqual([left, stays]);
     expect(Object.keys({ ...body.devices[0], ...body.apps[0] }).sort()).toEqual(["detail", "id", "lastUsedAt", "name", "userId"]);

@@ -1,3 +1,4 @@
+import { peopleAccessListResponseSchema, peopleAccessRevokeResponseSchema, peopleAccessRevokeTargetSchema } from "@shiba/shared";
 import { sha256Hex } from "./agent-tokens.js";
 import { audit } from "./audit.js";
 import { listAllActiveDevices, revokeDeviceAsOperator } from "./device-auth.js";
@@ -25,32 +26,34 @@ export async function handlePeopleAccess(request: Request, env: Env): Promise<Re
     if (!env.AGENT_AUDIT) return json({ error: "Access storage is unavailable." }, 503);
     if (path === PREFIX && request.method === "GET") {
       const [devices, apps] = await Promise.all([listAllActiveDevices(env), listAllMcpGrants(env)]);
-      return json({
+      return json(peopleAccessListResponseSchema.parse({
         devices: devices.map(({ deviceId, userId, name, platform, lastSeenAt }) => ({
           id: deviceId, userId, name, detail: platform, lastUsedAt: lastSeenAt,
         })),
         apps: apps.map(({ id, userId, clientName, access, lastUsedAt }) => ({
           id, userId, name: clientName, detail: `${access} access`, lastUsedAt,
         })),
-      });
+      }));
     }
     const match = /^\/(devices|apps)\/([^/]+)$/.exec(path.slice(PREFIX.length));
     if (match && request.method === "DELETE") {
       let id: string;
       try { id = decodeURIComponent(match[2]!); }
       catch { return json({ error: "Invalid id." }, 400); }
-      const owner = match[1] === "devices"
+      const target = peopleAccessRevokeTargetSchema.safeParse({ kind: match[1], id });
+      if (!target.success) return json({ error: "Invalid access target." }, 400);
+      const owner = target.data.kind === "devices"
         ? await revokeDeviceAsOperator(env, id)
         : await revokeMcpGrantAsOperator(env, id);
       if (owner === null) return json({ error: "Not found, or already revoked." }, 404);
       await audit(env, {
         principal: (await resolveUserId(request, env)) ?? "deployment-operator",
-        tool: match[1] === "devices" ? "admin.device.revoke" : "admin.connected_app.revoke",
+        tool: target.data.kind === "devices" ? "admin.device.revoke" : "admin.connected_app.revoke",
         argsHash: await sha256Hex(id),
         outcome: "ok",
         detail: `owner=${owner}`,
       });
-      return json({ revoked: true });
+      return json(peopleAccessRevokeResponseSchema.parse({ revoked: true }));
     }
     return json({ error: "Not found." }, 404);
   } catch (error) {

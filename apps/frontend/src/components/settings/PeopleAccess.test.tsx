@@ -16,7 +16,7 @@ function server(status = 200) {
   const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method !== "DELETE") return Response.json(state);
     if (status < 500) state.devices = [];
-    return Response.json({}, { status });
+    return Response.json(status === 200 ? { revoked: true } : {}, { status });
   });
   vi.stubGlobal("fetch", fetcher);
   render(<><PeopleAccess /><ConfirmHost /></>);
@@ -46,6 +46,23 @@ describe("PeopleAccess", () => {
     await revokePhone("Revoke");
     expect(await screen.findByText("No paired phones.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("rejects malformed list data without offering revoke controls", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ devices: [phone], apps: null })));
+    render(<PeopleAccess />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Invalid phones and connected apps response");
+    expect(screen.queryByRole("button", { name: /Revoke Work phone/ })).toBeNull();
+  });
+
+  it("reports an unconfirmed revoke without repeating it", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+      Response.json(init?.method === "DELETE" ? { revoked: false } : { devices: [phone], apps: [app] }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<><PeopleAccess /><ConfirmHost /></>);
+    await revokePhone("Revoke");
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not confirm revocation");
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(1);
   });
 
   it("says when a revoke failed", async () => {

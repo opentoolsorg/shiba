@@ -1904,6 +1904,39 @@ describe("employee browser profile lifecycle", () => {
     expect((await loadBrowserProfileStates(f.env, profile, unrelated)).flatMap((saved) => saved.cookies)).toEqual(state.cookies);
   });
 
+  it("fences same-millisecond concurrent revoke even after an unrelated revoke", async () => {
+    const f = fixture();
+    const profile = { orgId: "org-1", employeeId: "same-clock-revoke" };
+    const url = "https://one.example.test";
+    const sibling = "https://two.example.test";
+    const now = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    await bootstrapBrowserProfileState(f.env, profile, url);
+    await revokeBrowserProfileStates(f.env, profile, "https://unrelated.test");
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...args) => {
+      await revokeBrowserProfileStates(f.env, profile, url);
+      await bootstrapBrowserProfileState(f.env, profile, url);
+      return encrypt(...args);
+    });
+    const state = { version: 1 as const, origin: sibling, cookies: [{ name: "session", value: "stale" }], capturedAt: now };
+    expect(await saveBrowserProfileState(f.env, profile, state, now)).toBe(false);
+    expect((await loadBrowserProfileStates(f.env, profile, url)).flatMap((saved) => saved.cookies)).toEqual([]);
+  });
+
+  it("does not allow a site again when revocation wins during bootstrap", async () => {
+    const f = fixture();
+    const profile = { orgId: "org-1", employeeId: "bootstrap-race" };
+    const url = "https://one.example.test";
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...args) => {
+      await revokeBrowserProfileStates(f.env, profile, url);
+      return encrypt(...args);
+    });
+    await expect(bootstrapBrowserProfileState(f.env, profile, url)).rejects.toThrow(/retry explicitly/);
+    expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
+  });
+
   it("keeps a profile-wide revoke barrier even if no origin has been saved yet", async () => {
     const f = fixture();
     const profile = { orgId: "org-1", employeeId: "employee-global-race" };
